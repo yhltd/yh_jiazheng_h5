@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 进销存管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-cover bg-center bg-no-repeat min-h-screen flex items-center justify-center p-4 relative" style="background-image: url('https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&q=80&w=1920');">
+    <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"></div>
+    <div class="bg-white/90 backdrop-blur-md p-6 sm:p-8 rounded-2xl shadow-2xl w-full max-w-md border border-white/20 my-auto relative z-10">
+        <div class="text-center mb-8">
+            <div class="bg-blue-900 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-lock text-white text-2xl"></i>
+            </div>
+            <h1 class="text-2xl font-bold text-slate-800">系统登录</h1>
+            <p class="text-slate-500 text-sm mt-2">请输入您的账号密码进入系统</p>
+        </div>
+        <form onsubmit="handleLogin(event)" class="space-y-6">
+            <div class="space-y-1">
+                <label class="block text-sm font-medium text-slate-700 mb-1">用户名</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                        <i class="fas fa-user"></i>
+                    </span>
+                    <input type="text" id="username" required
+                        class="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        placeholder="请输入用户名">
+                </div>
+            </div>
+            <div class="space-y-1">
+                <label class="block text-sm font-medium text-slate-700 mb-1">密码</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                        <i class="fas fa-key"></i>
+                    </span>
+                    <input type="password" id="password" required
+                        class="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        placeholder="请输入密码">
+                </div>
+            </div>
+            <div class="flex items-center">
+                <input type="checkbox" id="remember_me" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                <label for="remember_me" class="ml-2 block text-sm text-slate-600 cursor-pointer">记住密码</label>
+            </div>
+            <button type="submit" class="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-2 rounded-lg transition-colors shadow-lg">
+                立即登录
+            </button>
+        </form>
+        <div id="msg" class="mt-4 text-center text-sm text-red-500 hidden"></div>
+    </div>
+
+    <script>
+        window.onload = () => {
+            const savedUser = localStorage.getItem('remembered_username');
+            const savedPass = localStorage.getItem('remembered_password');
+            if (savedUser && savedPass) {
+                document.getElementById('username').value = savedUser;
+                document.getElementById('password').value = savedPass;
+                document.getElementById('remember_me').checked = true;
+            }
+        };
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const rememberMe = document.getElementById('remember_me').checked;
+            const msg = document.getElementById('msg');
+
+            try {
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({username, password})
+                });
+                const res = await response.json();
+                if (res.status === 'success') {
+                    if (rememberMe) {
+                        localStorage.setItem('remembered_username', username);
+                        localStorage.setItem('remembered_password', password);
+                    } else {
+                        localStorage.removeItem('remembered_username');
+                        localStorage.removeItem('remembered_password');
+                    }
+                    if (res.warning) {
+                        alert(res.warning);
+                    }
+                    if (username === 'admin') {
+                        window.location.href = '/admin.html';
+                    } else {
+                        window.location.href = '/';
+                    }
+                } else {
+                    msg.textContent = res.message;
+                    msg.classList.remove('hidden');
+                }
+            } catch (e) {
+                msg.textContent = '网络错误，请检查后端服务';
+                msg.classList.remove('hidden');
+            }
+        }
+    </script>
+</body>
+</html>

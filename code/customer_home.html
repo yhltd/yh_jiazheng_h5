@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>预约服务 - YH家政</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .service-card:active { transform: scale(0.98); }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen pb-24">
+    <!-- 导航栏 -->
+    <nav class="bg-indigo-600 text-white shadow-lg p-4 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold flex items-center">
+                <i class="fas fa-home mr-2"></i> YH家政服务
+            </h1>
+            <div id="userInfo" class="text-sm flex items-center gap-3">
+                <span id="userName" class="bg-indigo-500 px-2 py-1 rounded border border-indigo-400">加载中...</span>
+                <a href="profile.html" class="text-indigo-200 hover:text-white"><i class="fas fa-user-circle text-xl"></i></a>
+                <a href="/api/logout" class="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-xs transition-colors flex items-center gap-1">
+                    <i class="fas fa-sign-out-alt"></i> 退出
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-md mx-auto p-4">
+        <!-- 欢迎语 -->
+        <div class="mb-6 mt-4">
+            <h2 class="text-2xl font-bold text-slate-800">您好，想要预约什么服务？</h2>
+            <p class="text-slate-500 text-sm">专业团队，让您的居家生活更轻松</p>
+        </div>
+
+        <!-- 服务分类概览 -->
+        <div class="grid grid-cols-2 gap-4 mb-8" id="categoryContainer">
+            <!-- 由 JS 动态生成 -->
+        </div>
+
+        <!-- 服务项目列表 -->
+        <div id="serviceListSection" class="hidden">
+            <div class="flex items-center mb-4">
+                <button onclick="backToCategories()" class="mr-2 text-indigo-600 p-2 hover:bg-indigo-50 rounded-full">
+                    <i class="fas fa-arrow-left"></i>
+                </button>
+                <h3 id="currentCategory" class="text-lg font-bold text-slate-700">选择服务项目</h3>
+            </div>
+            <div class="space-y-4" id="serviceItems">
+                <!-- 由 JS 动态生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 预约弹窗 -->
+    <div id="bookModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <h2 class="text-xl font-bold mb-4 text-slate-800" id="modalServiceName">预约服务</h2>
+            <form id="bookForm" class="space-y-4">
+                <input type="hidden" id="bookServiceId">
+                <input type="hidden" id="bookPrice">
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">预约时间</label>
+                    <input type="datetime-local" id="bookTime" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <div class="flex justify-between text-sm mb-1">
+                        <span class="text-slate-500">服务价格:</span>
+                        <span class="font-bold text-indigo-600" id="modalPrice">￥0.00</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-slate-500">预计用时:</span>
+                        <span id="modalDuration" class="text-slate-700">--</span>
+                    </div>
+                </div>
+
+                <div class="flex gap-3 mt-6">
+                    <button type="button" onclick="closeModal()" class="flex-1 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium">取消</button>
+                    <button type="submit" class="flex-1 py-2 rounded-lg bg-indigo-600 text-white font-bold shadow-md hover:bg-indigo-700">立即预约</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around py-3 text-slate-400">
+        <a href="customer_home.html" class="flex flex-col items-center text-indigo-600 font-bold">
+            <i class="fas fa-home text-xl mb-1"></i><span class="text-xs">首页</span>
+        </a>
+        <a href="customer_summary.html" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
+            <i class="fas fa-chart-pie text-xl mb-1"></i><span class="text-xs">汇总</span>
+        </a>
+        <a href="order_detail.html" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
+            <i class="fas fa-calendar-check text-xl mb-1"></i><span class="text-xs">订单</span>
+        </a>
+        <a href="profile.html" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
+            <i class="fas fa-user text-xl mb-1"></i><span class="text-xs">我的</span>
+        </a>
+    </footer>
+
+    <script>
+        let allServices = [];
+
+        async function init() {
+            try {
+                // 加载用户信息
+                const userRes = await fetch('/api/profile');
+                const userData = await userRes.json();
+                document.getElementById('userName').innerText = userData.username;
+
+                // 加载服务列表
+                const servRes = await fetch('/api/services');
+                allServices = await servRes.json();
+                renderCategories();
+            } catch (e) {
+                console.error('Initialization error:', e);
+                alert('加载数据失败，请重新登录');
+            }
+        }
+
+        function renderCategories() {
+            const categories = [...new Set(allServices.map(s => s.category))];
+            const container = document.getElementById('categoryContainer');
+
+            container.innerHTML = categories.map(cat => `
+                <div onclick="showServices('${cat}')" class="service-card bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center justify-center text-center cursor-pointer transition-all hover:shadow-md hover:border-indigo-200">
+                    <div class="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mb-3">
+                        <i class="fas ${getCategoryIcon(cat)} text-xl"></i>
+                    </div>
+                    <span class="font-bold text-slate-700">${cat}</span>
+                </div>
+            `).join('');
+
+            document.getElementById('categoryContainer').classList.remove('hidden');
+            document.getElementById('serviceListSection').classList.add('hidden');
+        }
+
+        function getCategoryIcon(cat) {
+            if (cat.includes('保洁')) return 'fa-broom';
+            if (cat.includes('月嫂')) return 'fa-baby';
+            if (cat.includes('清洗')) return 'fa-soap';
+            return 'fa-concierge-bell';
+        }
+
+        function showServices(category) {
+            const filtered = allServices.filter(s => s.category === category);
+            document.getElementById('currentCategory').innerText = category;
+
+            const itemsContainer = document.getElementById('serviceItems');
+            itemsContainer.innerHTML = filtered.map(s => `
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex justify-between items-center transition-all hover:border-indigo-300">
+                    <div>
+                        <h4 class="font-bold text-slate-800">${s.name}</h4>
+                        <p class="text-xs text-slate-500 mt-1">${s.description || '专业居家服务'}</p>
+                        <div class="flex items-center gap-3 mt-2">
+                            <span class="text-indigo-600 font-bold text-sm">￥${s.price}</span>
+                            <span class="text-xs text-slate-400"><i class="far fa-clock mr-1"></i>${s.duration || '--'}</span>
+                        </div>
+                    </div>
+                    <button onclick="openBookModal(${s.id}, '${s.name}', ${s.price}, '${s.duration || '--'}')"
+                            class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-indigo-700 transition-colors">
+                        预约
+                    </button>
+                </div>
+            `).join('');
+
+            document.getElementById('categoryContainer').classList.add('hidden');
+            document.getElementById('serviceListSection').classList.remove('hidden');
+        }
+
+        function backToCategories() {
+            document.getElementById('categoryContainer').classList.remove('hidden');
+            document.getElementById('serviceListSection').classList.add('hidden');
+        }
+
+        function openBookModal(id, name, price, duration) {
+            document.getElementById('bookServiceId').value = id;
+            document.getElementById('bookPrice').value = price;
+            document.getElementById('modalServiceName').innerText = name;
+            document.getElementById('modalPrice').innerText = `￥${price}`;
+            document.getElementById('modalDuration').innerText = duration;
+
+            // 设置默认时间为明天 09:00
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            tomorrow.setHours(9, 0, 0, 0);
+            document.getElementById('bookTime').value = tomorrow.toISOString().slice(0, 16);
+
+            document.getElementById('bookModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('bookModal').classList.add('hidden');
+        }
+
+        document.getElementById('bookForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const data = {
+                service_id: document.getElementById('bookServiceId').value,
+                price: document.getElementById('bookPrice').value,
+                time: document.getElementById('bookTime').value
+            };
+
+            try {
+                const res = await fetch('/api/orders/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                if (result.status === 'success') {
+                    const { order_id, transaction_id } = result;
+                    const amount = document.getElementById('bookPrice').value;
+                    // 跳转至支付页面
+                    window.location.href = `payment.html?order_id=${order_id}&txn_id=${transaction_id}&amount=${amount}`;
+                } else {
+                    alert(result.message || '预约失败');
+                }
+            } catch (e) {
+                alert('网络错误，请稍后再试');
+            }
+        };
+
+        init();
+    </script>
+</body>
+</html>

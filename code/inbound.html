@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>入库单 - 进销存管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        @media print {
+            @page { margin: 0; size: auto; }
+            .no-print, #inboundForm, footer { display: none !important; }
+            html, body {
+                background: white !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                height: 100% !important;
+                width: 100% !important;
+                overflow: hidden !important;
+            }
+            #printArea {
+                display: block !important;
+                width: 90% !important;
+                margin: 5% auto !important;
+                padding: 5mm !important;
+                box-sizing: border-box !important;
+                position: relative !important;
+                max-height: 90vh !important;
+                page-break-after: avoid !important;
+                page-break-inside: avoid !important;
+                overflow: hidden !important;
+            }
+            .print-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; }
+            .print-table th, .print-table td { border: 1px solid black; padding: 4px; text-align: center; }
+            .print-header { text-align: center; font-size: 18px; font-weight: bold; margin-bottom: 10px; }
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+        }
+        #printArea { display: none; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen pb-20">
+    <nav class="no-print bg-blue-900 text-white shadow-md p-4 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div class="flex flex-col">
+                <h1 id="sysTitle" class="text-lg font-bold leading-tight">
+                    <span class="block sm:inline"><i class="fas fa-download mr-2"></i>YH进销存</span>
+                    <span class="block sm:inline text-sm font-normal text-blue-200">浅尝版</span>
+                </h1>
+            </div>
+            <div class="flex gap-2 sm:gap-4 items-center w-full sm:w-auto justify-between sm:justify-end overflow-hidden">
+                <div id="userInfo" class="text-[10px] sm:text-xs text-blue-200 flex items-center gap-1 sm:gap-2 whitespace-nowrap">
+                    <span id="userComp" class="bg-blue-800 px-1 sm:px-2 py-1 rounded border border-blue-700">加载中...</span>
+                    <span id="userName" class="bg-blue-800 px-1 sm:px-2 py-1 rounded border border-blue-700 cursor-pointer hover:text-white transition-colors" onclick="window.location.href='profile.html'">加载中... <i class="fas fa-user-cog ml-1"></i></span>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="printBill()" class="bg-blue-700 hover:bg-blue-600 px-2 sm:px-3 py-1 rounded text-xs sm:text-sm transition-all whitespace-nowrap"><i class="fas fa-print mr-1"></i>打印单据</button>
+                    <button onclick="window.location.href='/api/logout'" class="text-[10px] sm:text-xs bg-red-600 hover:bg-red-700 px-2 py-1 rounded whitespace-nowrap">退出</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+    <script>
+        async function loadSysTitle() {
+            try {
+                const res = await fetch('/api/settings');
+                const data = await res.json();
+                const name = data.system_name || 'YH进销存浅尝版';
+                let titleHtml = `<i class="fas fa-download mr-2"></i>${name}`;
+                if (window.innerWidth < 640) {
+                    titleHtml = `<i class="fas fa-download mr-2"></i>${name.replace('浅尝版', '<br><span class="text-sm font-normal text-blue-200">浅尝版</span>')}`;
+                }
+                document.getElementById('sysTitle').innerHTML = titleHtml;
+            } catch (e) { console.error(e); }
+        }
+        async function loadUserInfo() {
+            try {
+                const res = await fetch('/api/user_info');
+                const data = await res.json();
+                document.getElementById('userName').innerText = `用户: ${data.username}`;
+                document.getElementById('userComp').innerText = `公司: ${data.company_name}`;
+            } catch (e) { console.error(e); }
+        }
+        loadSysTitle();
+        loadUserInfo();
+    </script>
+    <div class="max-w-full mx-auto p-4 mt-4">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <form id="inboundForm" class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div class="space-y-2">
+                    <label class="text-sm font-medium text-slate-600">入库单号</label>
+                    <div class="relative flex gap-2">
+                        <input type="text" id="billNo" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+                        <button type="button" onclick="triggerPhoto('billNo')" class="bg-blue-100 text-blue-700 px-3 py-3 rounded-lg hover:bg-blue-200 transition-colors" title="拍照识别">
+                            <i class="fas fa-camera text-lg"></i>
+                        </button>
+                    </div>
+                    <!-- 隐藏的文件输入框，用于触发拍照 -->
+                    <input type="file" id="photoInput" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoUpload(this)">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-sm font-medium text-slate-600">日期</label>
+                    <input type="date" id="date" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+                </div>
+                <div class="space-y-2 sm:col-span-2 relative">
+                    <label class="block text-sm font-medium text-slate-600">供应商</label>
+                    <div class="relative">
+                        <input type="text" id="supplier" required
+                            class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                            placeholder="点击选择或输入供应商"
+                            onfocus="showPartnerList('supplier')"
+                            oninput="filterPartnerList('supplier')">
+                        <div class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                            <i class="fas fa-chevron-down"></i>
+                        </div>
+                    </div>
+                    <div id="supplierList" class="hidden absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100">
+                        <!-- 选项由 JS 动态生成 -->
+                    </div>
+                </div>
+                <div class="bg-slate-100 p-3 rounded-lg sm:col-span-2 font-bold text-slate-700 border-l-4 border-blue-600">商品明细</div>
+                <div class="space-y-2">
+                    <label class="text-sm font-medium text-slate-600">商品代码</label>
+                    <div class="relative flex gap-2">
+                        <input type="text" id="prodCode" required
+                            onfocus="showProductList('prodCode')"
+                            oninput="filterProductList('prodCode')"
+                            class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono transition-all">
+                        <button type="button" onclick="triggerPhoto('prodCode')" class="bg-blue-100 text-blue-700 px-3 py-3 rounded-lg hover:bg-blue-200 transition-colors" title="拍照识别">
+                            <i class="fas fa-camera text-lg"></i>
+                        </button>
+                    </div>
+                    <input type="file" id="prodCodePhotoInput" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoUpload(this, 'prodCode')">
+                    <div id="prodCodeList" class="hidden absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100">
+                        <!-- 选项由 JS 动态生成 -->
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    <label class="text-sm font-medium text-slate-600">商品名称</label>
+                    <input type="text" id="prodName" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-sm font-medium text-slate-600">规格</label>
+                    <input type="text" id="specification" class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all" placeholder="如：10kg/箱, 红色, XL">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-sm font-medium text-slate-600">数量</label>
+                    <input type="number" id="qty" step="0.01" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-sm font-medium text-slate-600">单价</label>
+                    <input type="number" id="price" step="0.01" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-sm font-medium text-slate-600">单据备注</label>
+                    <input type="text" id="remarks" placeholder="请输入备注信息" class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+                </div>
+                <div class="sm:col-span-2 flex gap-4 mt-6 no-print">
+                    <button type="button" onclick="document.getElementById('inboundForm').reset()" class="flex-1 bg-slate-200 py-3 rounded-lg font-semibold hover:bg-slate-300 transition-colors">取消</button>
+                    <button type="submit" class="flex-1 bg-blue-700 text-white py-3 rounded-lg font-semibold shadow-md hover:bg-blue-800 transition-colors">提交入库</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div id="printArea" class="p-8 max-w-4xl mx-auto">
+        <div class="print-header">入库单</div>
+        <div class="grid grid-cols-2 gap-4 mb-4">
+            <p><strong>单号：</strong><span id="p-billNo"></span></p>
+            <p><strong>日期：</strong><span id="p-date"></span></p>
+            <p class="col-span-2"><strong>供应商：</strong><span id="p-supplier"></span></p>
+        </div>
+        <table class="print-table">
+            <thead>
+                <tr>
+                    <th>商品代码</th>
+                    <th>商品名称</th>
+                    <th>规格</th>
+                    <th>数量</th>
+                    <th>单价</th>
+                    <th>金额</th>
+                    <th>备注</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td id="p-prodCode"></td>
+                    <td id="p-prodName"></td>
+                    <td id="p-spec"></td>
+                    <td id="p-qty"></td>
+                    <td id="p-price"></td>
+                    <td id="p-total"></td>
+                    <td id="p-remarks"></td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="text-right mt-4 font-bold">
+            合计：<span id="p-grandTotal"></span>
+        </div>
+        <div class="mt-12 flex justify-between">
+            <p>经手人：___________</p>
+            <p>日期：___________</p>
+        </div>
+    </div>
+    <footer class="no-print fixed bottom-0 left-0 right-0 bg-white border-t p-2 flex justify-around text-xs text-slate-500">
+        <a href="inbound.html" class="flex flex-col items-center text-blue-700 font-bold"><i class="fas fa-download text-lg mb-1"></i>入库</a>
+        <a href="outbound.html" class="flex flex-col items-center hover:text-blue-600"><i class="fas fa-upload text-lg mb-1"></i>出库</a>
+        <a href="initial.html" class="flex flex-col items-center hover:text-blue-600"><i class="fas fa-database text-lg mb-1"></i>期初</a>
+        <a href="detail.html" class="flex flex-col items-center hover:text-blue-600"><i class="fas fa-list text-lg mb-1"></i>明细</a>
+        <a href="summary.html" class="flex flex-col items-center hover:text-blue-600"><i class="fas fa-chart-pie text-lg mb-1"></i>汇总</a>
+    </footer>
+    <script>
+        let globalProducts = [];
+
+        async function loadProductList() {
+            try {
+                const res = await fetch('/api/products');
+                globalProducts = await res.json();
+            } catch (e) { console.error('Load products error:', e); }
+        }
+
+        function showProductList(id) {
+            const listDiv = document.getElementById(id + 'List');
+            listDiv.classList.remove('hidden');
+            updateProductListUI(id);
+        }
+
+        function filterProductList(id) {
+            const val = document.getElementById(id).value.toLowerCase();
+            const filtered = globalProducts.filter(p =>
+                p.ProductCode.toLowerCase().includes(val) ||
+                p.ProductName.toLowerCase().includes(val)
+            );
+            updateProductListUI(id, filtered);
+        }
+
+        function updateProductListUI(id, data = globalProducts) {
+            const listDiv = document.getElementById(id + 'List');
+            if (!listDiv) return;
+
+            if (data.length === 0) {
+                listDiv.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">无匹配商品</div>';
+                return;
+            }
+
+            listDiv.innerHTML = data.map(p => `
+                <div class="px-4 py-3 text-sm text-slate-700 hover:bg-blue-50 cursor-pointer transition-colors"
+                     onclick="selectProduct('${id}', '${p.ProductCode}')">
+                    <div class="font-medium">${p.ProductName}</div>
+                    <div class="text-xs text-slate-400">${p.ProductCode} ${p.Specification ? ' | ' + p.Specification : ''}</div>
+                </div>
+            `).join('');
+        }
+
+        function selectProduct(id, code) {
+            const product = globalProducts.find(p => p.ProductCode === code);
+            document.getElementById(id).value = code;
+            if (product) {
+                document.getElementById('prodName').value = product.ProductName;
+            }
+            document.getElementById(id + 'List').classList.add('hidden');
+            autoFillProduct();
+        }
+
+        async function loadPartnerList() {
+            try {
+                const res = await fetch('/api/partners');
+                const data = await res.json();
+                window.globalSuppliers = data.suppliers || [];
+                updatePartnerListUI('supplier', window.globalSuppliers);
+            } catch (e) { console.error('Load partners error:', e); }
+        }
+
+        function showPartnerList(id) {
+            const listDiv = document.getElementById(id + 'List');
+            listDiv.classList.remove('hidden');
+            updatePartnerListUI(id);
+        }
+
+        function filterPartnerList(id) {
+            const val = document.getElementById(id).value.toLowerCase();
+            const filtered = window.globalSuppliers.filter(s => s.toLowerCase().includes(val));
+            updatePartnerListUI(id, filtered);
+        }
+
+        function updatePartnerListUI(id, data = window.globalSuppliers) {
+            const listDiv = document.getElementById(id + 'List');
+            if (!listDiv) return;
+
+            if (data.length === 0) {
+                listDiv.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">无匹配供应商</div>';
+                return;
+            }
+
+            listDiv.innerHTML = data.map(s => `
+                <div class="px-4 py-3 text-sm text-slate-700 hover:bg-blue-50 cursor-pointer transition-colors"
+                     onclick="selectPartner('${id}', '${s}')">
+                    ${s}
+                </div>
+            `).join('');
+        }
+
+        function selectPartner(id, value) {
+            document.getElementById(id).value = value;
+            document.getElementById(id + 'List').classList.add('hidden');
+        }
+
+        // 关闭下拉列表的全局监听
+        window.addEventListener('click', (e) => {
+            if (!e.target.closest('.relative')) {
+                const lists = ['supplierList', 'prodCodeList'];
+                lists.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.classList.add('hidden');
+                });
+            }
+        });
+
+        function autoFillProduct() {
+            const code = document.getElementById('prodCode').value;
+            const product = globalProducts.find(p => p.ProductCode === code);
+            if (product) {
+                document.getElementById('prodName').value = product.ProductName;
+                document.getElementById('price').value = product.InitialPrice || '';
+                document.getElementById('specification').value = product.Specification || '';
+            }
+        }
+
+        function printBill() {
+            document.getElementById('p-billNo').innerText = document.getElementById('billNo').value;
+            document.getElementById('p-date').innerText = document.getElementById('date').value;
+            document.getElementById('p-supplier').innerText = document.getElementById('supplier').value;
+            document.getElementById('p-prodCode').innerText = document.getElementById('prodCode').value;
+            document.getElementById('p-prodName').innerText = document.getElementById('prodName').value;
+            document.getElementById('p-spec').innerText = document.getElementById('specification').value;
+            document.getElementById('p-qty').innerText = document.getElementById('qty').value;
+            document.getElementById('p-price').innerText = document.getElementById('price').value;
+            document.getElementById('p-remarks').innerText = document.getElementById('remarks').value;
+
+            const total = (parseFloat(document.getElementById('qty').value) || 0) * (parseFloat(document.getElementById('price').value) || 0);
+            document.getElementById('p-total').innerText = total.toFixed(2);
+            document.getElementById('p-grandTotal').innerText = total.toFixed(2);
+
+            window.print();
+        }
+
+        window.onload = function() {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('date').value = today;
+            loadProductList();
+            loadPartnerList();
+        };
+
+        function triggerPhoto(targetId) {
+            const inputId = targetId === 'billNo' ? 'photoInput' : (targetId === 'prodCode' ? 'prodCodePhotoInput' : null);
+            if (inputId) {
+                const inputEl = document.getElementById(inputId);
+                if (inputEl) {
+                    inputEl.click();
+                } else {
+                    console.error(`Could not find input element with id: ${inputId}`);
+                }
+            }
+        }
+
+        async function handlePhotoUpload(input, targetId = 'billNo') {
+            if (!input.files || !input.files[0]) return;
+
+            const file = input.files[0];
+            const formData = new FormData();
+            formData.append('image', file);
+
+            const targetInput = document.getElementById(targetId);
+            const originalValue = targetInput.value;
+            targetInput.value = "识别中...";
+            targetInput.disabled = true;
+
+            try {
+                const response = await fetch('/api/scan_image', {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    targetInput.value = result.code;
+                    if (targetId === 'prodCode') {
+                        autoFillProduct();
+                    }
+                } else {
+                    alert(result.message || "识别失败");
+                    targetInput.value = originalValue;
+                }
+            } catch (e) {
+                alert("网络错误，请检查后端服务");
+                targetInput.value = originalValue;
+            } finally {
+                targetInput.disabled = false;
+                input.value = "";
+            }
+        }
+
+        document.getElementById('inboundForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const data = {
+                billNo: document.getElementById('billNo').value,
+                date: document.getElementById('date').value,
+                supplier: document.getElementById('supplier').value,
+                prodCode: document.getElementById('prodCode').value,
+                prodName: document.getElementById('prodName').value,
+                specification: document.getElementById('specification').value,
+                qty: parseFloat(document.getElementById('qty').value),
+                price: parseFloat(document.getElementById('price').value),
+                remarks: document.getElementById('remarks').value
+            };
+
+            try {
+                const response = await fetch('/api/inbound', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                if (result.status === 'success') {
+                    alert('入库成功！数据已同步至数据库');
+                    this.reset();
+                } else {
+                    alert('提交失败: ' + result.message);
+                }
+            } catch (e) {
+                alert('网络错误，请检查后端服务是否启动');
+            }
+        };
+    </script>
+</body>
+</html>

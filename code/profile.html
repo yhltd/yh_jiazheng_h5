@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - 进销存管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-50 min-h-screen pb-20">
+    <nav class="bg-blue-900 text-white shadow-md p-4 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-lg font-bold">
+                <i class="fas fa-user-circle mr-2"></i>个人中心
+            </h1>
+            <button onclick="window.location.href='/'" class="text-sm bg-blue-800 hover:bg-blue-700 px-3 py-1 rounded border border-blue-700 transition-colors">
+                <i class="fas fa-arrow-left mr-1"></i>返回首页
+            </button>
+        </div>
+    </nav>
+
+    <div class="max-w-2xl mx-auto p-4 mt-6">
+        <!-- 用户信息卡片 -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-6">
+            <div class="bg-slate-50 px-6 py-4 border-b border-slate-200">
+                <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wider">账户信息</h2>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="flex justify-between items-center py-2 border-b border-slate-50">
+                    <span class="text-slate-500 text-sm">用户名</span>
+                    <span id="userName" class="font-medium text-slate-800">加载中...</span>
+                </div>
+                <div class="flex justify-between items-center py-2 border-b border-slate-50">
+                    <span class="text-slate-500 text-sm">所属公司</span>
+                    <span id="userCompany" class="font-medium text-slate-800">加载中...</span>
+                </div>
+                <div class="flex justify-between items-center py-2 border-b border-slate-50">
+                    <span class="text-slate-500 text-sm">账号到期日</span>
+                    <span id="userExpiry" class="font-medium text-slate-800">加载中...</span>
+                </div>
+                <div class="flex justify-end pt-2">
+                    <a href="/api/logout" class="text-red-600 hover:text-red-800 text-sm font-medium flex items-center gap-1 transition-colors">
+                        <i class="fas fa-sign-out-alt"></i> 退出登录
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 修改密码卡片 -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-50 px-6 py-4 border-b border-slate-200">
+                <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wider">安全设置</h2>
+            </div>
+            <div class="p-6">
+                <form id="pwdForm" class="space-y-4">
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">当前密码</label>
+                        <input type="password" id="oldPassword" class="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="请输入原密码">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">新密码</label>
+                        <input type="password" id="newPassword" class="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="请输入新密码">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">确认新密码</label>
+                        <input type="password" id="confirmPassword" class="w-full border rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="请再次输入新密码">
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded text-sm font-bold transition-colors shadow-sm">
+                        更新密码
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <footer class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around py-3 text-slate-400">
+        <a href="customer_home.html" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
+            <i class="fas fa-home text-xl mb-1"></i><span class="text-xs">首页</span>
+        </a>
+        <a href="customer_summary.html" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
+            <i class="fas fa-chart-pie text-xl mb-1"></i><span class="text-xs">汇总</span>
+        </a>
+        <a href="order_detail.html" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
+            <i class="fas fa-calendar-check text-xl mb-1"></i><span class="text-xs">订单</span>
+        </a>
+        <a href="profile.html" class="flex flex-col items-center text-indigo-600 font-bold">
+            <i class="fas fa-user text-xl mb-1"></i><span class="text-xs">我的</span>
+        </a>
+    </footer>
+
+    <script>
+        async function loadProfile() {
+            try {
+                const res = await fetch('/api/profile');
+                if (!res.ok) throw new Error('获取资料失败');
+                const data = await res.json();
+
+                document.getElementById('userName').innerText = data.username;
+                document.getElementById('userCompany').innerText = data.company_name;
+                document.getElementById('userExpiry').innerText = data.expiry_date || '永久';
+            } catch (e) {
+                console.error(e);
+                alert('加载用户资料失败，请重新登录');
+            }
+        }
+
+        document.getElementById('pwdForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const data = {
+                old_password: document.getElementById('oldPassword').value,
+                new_password: document.getElementById('newPassword').value,
+                confirm_password: document.getElementById('confirmPassword').value
+            };
+
+            if (!data.old_password || !data.new_password || !data.confirm_password) {
+                alert('请填写完整所有字段');
+                return;
+            }
+
+            if (data.new_password !== data.confirm_password) {
+                alert('两次输入的新密码不一致');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/profile/update_password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+
+                if (res.ok) {
+                    alert('密码修改成功！');
+                    document.getElementById('pwdForm').reset();
+                } else {
+                    alert('修改失败: ' + result.message);
+                }
+            } catch (e) {
+                alert('网络错误，请稍后再试');
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', loadProfile);
+    </script>
+</body>
+</html>
