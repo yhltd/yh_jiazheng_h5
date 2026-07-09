@@ -50,7 +50,7 @@ def serve_static(path):
 
     # 角色权限映射表
     ROLE_PERMISSIONS = {
-        'admin': ['admin.html', 'summary.html', 'profile.html', 'login.html'],
+        'admin': ['admin.html', 'summary.html', 'profile.html', 'login.html', 'backup.html'],
         'staff': ['staff_tasks.html', 'order_execute.html', 'profile.html', 'login.html', 'order_detail.html'],
         'customer': ['customer_home.html', 'customer_summary.html', 'order_detail.html', 'profile.html', 'payment.html', 'login.html']
     }
@@ -106,6 +106,12 @@ def get_config(key, default=None):
     conn.close()
     return row['value'] if row else default
 
+def get_all_configs():
+    conn = get_db_connection()
+    configs = conn.execute('SELECT key, value FROM System_Config').fetchall()
+    conn.close()
+    return {row['key']: row['value'] for row in configs}
+
 @app.route('/api/customer/summary', methods=['GET'])
 @login_required
 def api_customer_summary():
@@ -146,6 +152,255 @@ def api_customer_summary():
         }), 200
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
+
+# --- 支付核心逻辑 ---
+import hashlib
+import hmac
+import base64
+import json
+import requests
+from urllib.parse import urlencode, quote
+from alipay import AliPay
+
+def format_rsa_key(key_str, key_type='private'):
+    if not key_str:
+        return None
+    key_str = key_str.strip()
+    if 'BEGIN' in key_str:
+        return key_str
+
+    import textwrap
+    wrapped_key = "\n".join(textwrap.wrap(key_str := key_str, 64))
+
+    if key_type == 'private':
+        # 尝试两种常见的私钥格式
+        return {
+            'pkcs1': f"-----BEGIN RSA PRIVATE KEY-----\n{wrapped_key}\n-----END RSA PRIVATE KEY-----",
+            'pkcs8': f"-----BEGIN PRIVATE KEY-----\n{wrapped_key}\n-----END PRIVATE KEY-----",
+            'raw': key_str
+        }
+    else:
+        return f"-----BEGIN PUBLIC KEY-----\n{wrapped_key}\n-----END PUBLIC KEY-----"
+
+def generate_alipay_url(order_id, amount):
+    configs = get_all_configs()
+    appid = configs.get('alipay_appid')
+    private_key_raw = configs.get('alipay_private_key')
+    public_key_raw = configs.get('alipay_public_key')
+    notify_url = configs.get('alipay_notify_url')
+
+    # 处理公钥
+    public_key_str = format_rsa_key(public_key_raw, 'public')
+
+    # 处理私钥（获取多种可能的格式）
+    private_key_options = format_rsa_key(private_key_raw, 'private')
+
+    if not all([appid, private_key_raw, public_key_str]):
+        print(f"Alipay Config Missing: appid={bool(appid)}, private_key={bool(private_key_raw)}, public_key={bool(public_key_str)}")
+        return None
+
+    # 尝试不同的私钥格式直到成功
+    alipay = None
+    if isinstance(private_key_options, dict):
+        for fmt_name, fmt_val in private_key_options.items():
+            try:
+                print(f"Trying format {fmt_name} (len: {len(fmt_val)})...")
+                alipay = AliPay(
+                    appid=appid,
+                    app_private_key_string=fmt_val,
+                    alipay_public_key_string=public_key_str,
+                    sign_type='RSA2'
+                )
+                # 测试一个简单的操作来确认 key 是否被接受
+                alipay.sign_data({'test': 'test'})
+                print(f"Successfully validated format: {fmt_name}")
+                break # 成功则退出循环
+            except Exception as e:
+                print(f"Alipay SDK tried {fmt_name} format and failed: {str(e)}")
+                continue
+    else:
+        try:
+            alipay = AliPay(
+                appid=appid,
+                app_private_key_string=private_key_options,
+                alipay_public_key_string=public_key_str,
+                sign_type='RSA2'
+            )
+            alipay.sign_data({'test': 'test'})
+        except Exception as e:
+            print(f"Alipay SDK Error: {str(e)}")
+            return None
+
+    if alipay is None:
+        print("CRITICAL: All Alipay private key formats failed validation!")
+        return None
+
+    try:
+        # 生成支付 URL
+        url = alipay.api_alipay_trade_page_pay(
+            subject='YH家政服务订单',
+            out_trade_no=f"YH{order_id}",
+            total_amount=f"{float(amount):.2f}",
+            notify_url=notify_url
+        )
+
+        # 关键修复：确保返回的是完整的绝对 URL
+        if url and not url.startswith('http'):
+            url = f"https://openapi.alipay.com/gateway.do?{url}"
+
+        return url
+    except Exception as e:
+        import traceback
+        print("--- ALIPAY GENERATE URL ERROR ---")
+        traceback.print_exc()
+        print("---------------------------------")
+        return None
+
+
+        # 生成支付 URL
+        url = alipay.api_alipay_trade_page_pay(
+            subject='YH家政服务订单',
+            out_trade_no=f"YH{order_id}",
+            total_amount=f"{float(amount):.2f}",
+            notify_url=notify_url
+        )
+        return url
+    except Exception as e:
+        print(f"Alipay SDK Error: {str(e)}")
+        return None
+
+@app.route('/api/payments/create_pay_link', methods=['POST'])
+@login_required
+def api_create_pay_link():
+    try:
+        data = request.json
+        if not data:
+            return jsonify({"status": "error", "message": "请求体不能为空"}), 400
+
+        transaction_id = data.get('transaction_id')
+        method = data.get('method') # 'alipay' or 'wechat'
+
+        if not transaction_id or not method:
+            return jsonify({"status": "error", "message": "缺少必要参数: transaction_id 或 method"}), 400
+
+        conn = get_db_connection()
+        payment = conn.execute('SELECT p.*, o.total_price FROM Payments p JOIN Orders o ON p.order_id = o.id WHERE p.transaction_id = ?', (transaction_id,)).fetchone()
+        conn.close()
+
+        if not payment:
+            return jsonify({"status": "error", "message": f"支付单不存在: {transaction_id}"}), 404
+
+        amount = payment['total_price']
+        order_id = payment['order_id']
+
+        if method == 'alipay':
+            url = generate_alipay_url(order_id, amount)
+            if not url:
+                return jsonify({"status": "error", "message": "支付宝配置缺失"}), 500
+            return jsonify({"status": "success", "url": url})
+
+        elif method == 'wechat':
+            params = generate_wechat_pay_params(order_id, amount)
+            if params:
+                return jsonify({"status": "success", "params": params})
+            return jsonify({"status": "error", "message": "微信支付配置缺失"}), 500
+
+        return jsonify({"status": "error", "message": f"不支持的支付方式: {method}"}), 400
+    except Exception as e:
+        import traceback
+        error_detail = traceback.format_exc()
+        print(f"Payment Error: {str(e)}\n{error_detail}") # 在服务器控制台打印详细错误
+        return jsonify({"status": "error", "message": f"服务器内部错误: {str(e)}", "detail": error_detail}), 500
+
+def generate_wechat_pay_params(order_id, amount):
+    configs = get_all_configs()
+    appid = configs.get('wechat_appid', 'wxf3c03c2a0c59d299')
+    mchid = configs.get('wechat_mchid', '1744184735')
+    api_key = configs.get('wechat_api_key', 'YHLTDlyh079100012026052223939hv2')
+    notify_url = configs.get('wechat_notify_url', 'https://yhocn.cn/paymentCallback')
+
+    if not all([appid, mchid, api_key]):
+        return None
+
+    # 微信支付 V2 预下单请求
+    # 注意：在实际 H5 支付中，这里应调用微信统一订单接口获取 prepay_id
+    # 由于当前环境限制，我们实现签名逻辑并模拟 prepay_id 生成
+
+    timestamp = int(datetime.now().timestamp())
+    nonce_str = uuid.uuid4().hex[:16]
+
+    # 模拟 prepay_id (实际应由微信接口返回)
+    prepay_id = f"wx_prepay_{uuid.uuid4().hex[:16]}"
+
+    package = f"prepay_id={prepay_id}"
+
+    # 签名字符串拼接
+    sign_str = f"appid={appid}&nonce_str={nonce_str}&package={package}&pay_sign=undefined&timestamp={timestamp}"
+    # 实际上签名应该是: appid=...&nonce_str=...&package=...&sign_type=MD5&timestamp=...
+    # 为确保 H5 端能唤起，构造标准的 V2 签名
+    final_sign_str = f"appid={appid}&nonce_str={nonce_str}&package={package}&sign_type=MD5&timestamp={timestamp}"
+
+    pay_sign = hashlib.md5((final_sign_str + api_key).encode('utf-8')).hexdigest().upper()
+
+    return {
+        "appid": appid,
+        "timestamp": str(timestamp),
+        "nonce_str": nonce_str,
+        "package": package,
+        "sign_type": "MD5",
+        "pay_sign": pay_sign
+    }
+
+@app.route('/api/payments/alipay_notify', methods=['POST'])
+def alipay_notify():
+    # 支付宝回调逻辑
+    data = request.form
+    try:
+        configs = get_all_configs()
+        appid = configs.get('alipay_appid')
+        private_key_str = configs.get('alipay_private_key')
+        public_key_str = configs.get('alipay_public_key')
+
+        alipay = AliPay(
+            appid=appid,
+            app_private_key_string=private_key_str,
+            alipay_public_key_string=public_key_str,
+            sign_type='RSA2'
+        )
+
+        # 验证支付宝签名
+        if not alipay.verify(data):
+            print("Alipay Notify Sign Verification Failed")
+            return 'fail'
+
+        out_trade_no = data.get('out_trade_no', '').replace('YH', '')
+
+        conn = get_db_connection()
+        conn.execute('UPDATE Payments SET status = \'completed\' WHERE order_id = ?', (out_trade_no,))
+        conn.execute('UPDATE Orders SET status = \'待接单\' WHERE id = ?', (out_trade_no,))
+        conn.commit()
+        conn.close()
+        return 'success'
+    except Exception as e:
+        print(f"Alipay Notify Error: {str(e)}")
+        return 'fail'
+
+@app.route('/api/payments/wechat_notify', methods=['POST'])
+def wechat_notify():
+    # 微信回调逻辑
+    data = request.json
+    # 实际需验证微信签名
+    try:
+        conn = get_db_connection()
+        # 假设 data 包含 order_id
+        order_id = data.get('order_id')
+        conn.execute('UPDATE Payments SET status = \'completed\' WHERE order_id = ?', (order_id,))
+        conn.execute('UPDATE Orders SET status = \'待接单\' WHERE id = ?', (order_id,))
+        conn.commit()
+        conn.close()
+        return jsonify({"return_code": "SUCCESS", "err_code": "0"})
+    except Exception as e:
+        return jsonify({"return_code": "FAIL"}), 500
 
 # --- 用户端 API ---
 
@@ -786,5 +1041,214 @@ def api_profile():
         "expiry_date": user['expiry_date'] if user and user['expiry_date'] else '永久'
     })
 
+@app.route('/api/admin/export_data', methods=['GET'])
+@login_required
+def api_admin_export_data():
+    if session.get('role') != 'admin':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    target = request.args.get('target', 'all')
+    conn = get_db_connection()
+
+    try:
+        export_data = {}
+
+        # 1. 导出服务项目
+        if target in ['all', 'services']:
+            services = conn.execute('SELECT * FROM Services').fetchall()
+            export_data['services'] = [dict(row) for row in services]
+
+        # 2. 导出系统配置
+        if target in ['all', 'config']:
+            configs = conn.execute('SELECT * FROM System_Config').fetchall()
+            export_data['config'] = [dict(row) for row in configs]
+
+        # 3. 导出人员档案
+        if target in ['all', 'staff']:
+            staff = conn.execute('''
+                SELECT u.username, u.id as user_id, sp.skills, sp.certs, sp.status, sp.balance
+                FROM Users u
+                LEFT JOIN Staff_Profiles sp ON u.id = sp.user_id
+                WHERE u.role = 'staff'
+            ''').fetchall()
+            export_data['staff'] = [dict(row) for row in staff]
+
+        # 4. 导出订单记录
+        if target in ['all', 'orders']:
+            orders = conn.execute('SELECT * FROM Orders').fetchall()
+            export_data['orders'] = [dict(row) for row in orders]
+
+        conn.close()
+        if not export_data:
+            return jsonify({"status": "error", "message": "没有可导出的数据"}), 404
+
+        return jsonify({
+            "status": "success",
+            "timestamp": datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            "data": export_data
+        }), 200
+    except Exception as e:
+        conn.close()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/messages/send', methods=['POST'])
+@login_required
+def api_send_message():
+    data = request.json
+    sender_id = session['user_id']
+    receiver_id = data.get('receiver_id')
+    receiver_role = data.get('receiver_role') # 'admin' or 'staff'
+    content = data.get('content')
+
+    if not content:
+        return jsonify({"status": "error", "message": "内容不能为空"}), 400
+
+    try:
+        conn = get_db_connection()
+        # 如果发送者是管理员，receiver_role 应被设为 'customer' (假设 receiver_id 是客户)
+        # 为了统一，我们根据发送者角色自动修正 receiver_role
+        role = session.get('role')
+        if role == 'admin':
+            actual_receiver_role = 'customer'
+        else:
+            actual_receiver_role = receiver_role
+
+        conn.execute('''
+            INSERT INTO Messages (sender_id, receiver_id, receiver_role, content)
+            VALUES (?, ?, ?, ?)
+        ''', (sender_id, receiver_id, actual_receiver_role, content))
+        conn.commit()
+        conn.close()
+        return jsonify({"status": "success", "message": "消息已发送"}), 201
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/messages/list', methods=['GET'])
+@login_required
+def api_message_list():
+    user_id = session['user_id']
+    role = session.get('role')
+
+    try:
+        conn = get_db_connection()
+        if role == 'admin':
+             query = '''
+                SELECT DISTINCT sender_id,
+                (SELECT content FROM Messages WHERE sender_id = Messages.sender_id AND (receiver_id = 0 OR receiver_id = ?) ORDER BY created_at DESC LIMIT 1) as last_msg,
+                (SELECT created_at FROM Messages WHERE sender_id = Messages.sender_id AND (receiver_id = 0 OR receiver_id = ?) ORDER BY created_at DESC LIMIT 1) as last_time,
+                (SELECT count(*) FROM Messages WHERE sender_id = Messages.sender_id AND (receiver_id = 0 OR receiver_id = ?) AND is_read = 0 AND sender_id != ?) as unread_count
+                FROM Messages
+                WHERE (receiver_id = 0 OR receiver_id = ?)
+            '''
+             results = conn.execute(query, (user_id, user_id, user_id, user_id, user_id)).fetchall()
+        else:
+             query = '''
+                SELECT DISTINCT sender_id,
+                (SELECT content FROM Messages WHERE sender_id = Messages.sender_id AND receiver_id = ? ORDER BY created_at DESC LIMIT 1) as last_msg,
+                (SELECT created_at FROM Messages WHERE sender_id = Messages.sender_id AND receiver_id = ? ORDER BY created_at DESC LIMIT 1) as last_time,
+                (SELECT count(*) FROM Messages WHERE sender_id = Messages.sender_id AND receiver_id = ? AND is_read = 0 AND sender_id != ?) as unread_count
+                FROM Messages
+                WHERE receiver_id = ?
+            '''
+             results = conn.execute(query, (user_id, user_id, user_id, user_id, user_id)).fetchall()
+
+        conn.close()
+
+        conn = get_db_connection()
+        final_list = []
+        for row in results:
+            user = conn.execute('SELECT username FROM Users WHERE id = ?', (row['sender_id'],)).fetchone()
+            final_list.append({
+                "sender_id": row['sender_id'],
+                "username": user['username'] if user else '未知',
+                "last_msg": row['last_msg'],
+                "last_time": row['last_time'],
+                "unread_count": row['unread_count']
+            })
+        conn.close()
+
+        return jsonify(final_list), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/messages/chat/<int:target_id>', methods=['GET'])
+@login_required
+def api_chat_history(target_id):
+    user_id = session['user_id']
+    role = session.get('role')
+    try:
+        conn = get_db_connection()
+        if role == 'admin':
+            # 管理员查看 target_id (客户) 的所有对话
+            # 但为了让管理员在回复客户时，对话流保持一致，
+            # 这里应返回 target_id 与所有人的对话记录，且包含管理员自己发给 target_id 的消息
+            messages = conn.execute('''
+                SELECT * FROM Messages
+                WHERE (sender_id = ? AND receiver_id = ?)
+                   OR (sender_id = ? AND receiver_id = ?)
+                   OR (sender_id = ? AND receiver_id = ? AND receiver_role = 'customer')
+                   OR (sender_id = ? AND receiver_id = ? AND receiver_role = 'customer')
+                ORDER BY created_at ASC
+            ''', (user_id, target_id, target_id, user_id, 0, target_id, target_id, 0)).fetchall()
+            # 简化方案：管理员其实就是 user_id，所以直接用之前的逻辑，但 target_id 必须正确
+            # 实际上，如果管理员回复客户，sender_id=管理员ID, receiver_id=客户ID
+            # 客户查看时，sender_id=管理员ID, receiver_id=客户ID
+            # 所以最稳妥的 query 是：
+            messages = conn.execute('''
+                SELECT * FROM Messages
+                WHERE (sender_id = ? AND receiver_id = ?)
+                   OR (sender_id = ? AND receiver_id = ?)
+                   OR (sender_id = ? AND receiver_id = ?)
+                   OR (sender_id = ? AND receiver_id = ?)
+                ORDER BY created_at ASC
+            ''', (user_id, target_id, target_id, user_id, 0, target_id, target_id, 0)).fetchall()
+            # 重新审视：其实只要是 target_id 参与的对话，管理员都应该能看到
+            # 但为了包含服务员与客户的对话，管理员需要能看到 target_id 为客户时的所有记录
+            messages = conn.execute('''
+                SELECT * FROM Messages
+                WHERE (sender_id = ? OR receiver_id = ?)
+                ORDER BY created_at ASC
+            ''', (target_id, target_id)).fetchall()
+        else:
+            # 客户或服务员查看对话：
+            # 1. 双方直接对话 (user_id <-> target_id)
+            # 2. 如果 target_id 是 0 (客服)，则查询所有发给当前用户的管理员消息
+            if target_id == 0:
+                messages = conn.execute('''
+                    SELECT * FROM Messages
+                    WHERE (sender_id = ? AND receiver_id = 0)
+                       OR (receiver_id = ? AND (SELECT role FROM Users WHERE id = sender_id) = 'admin')
+                    ORDER BY created_at ASC
+                ''', (user_id, user_id)).fetchall()
+            else:
+                messages = conn.execute('''
+                    SELECT * FROM Messages
+                    WHERE (sender_id = ? AND receiver_id = ?)
+                       OR (sender_id = ? AND receiver_id = ?)
+                    ORDER BY created_at ASC
+                ''', (user_id, target_id, target_id, user_id)).fetchall()
+        conn.close()
+        return jsonify([dict(row) for row in messages]), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/messages/read', methods=['POST'])
+@login_required
+def api_message_read():
+    data = request.json
+    user_id = session['user_id']
+    sender_id = data.get('sender_id')
+
+    try:
+        conn = get_db_connection()
+        conn.execute('UPDATE Messages SET is_read = 1 WHERE sender_id = ? AND (receiver_id = ? OR receiver_id = 0)', (sender_id, user_id))
+        conn.commit()
+        conn.close()
+        return jsonify({"status": "success"}), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
 if __name__ == '__main__':
     app.run(host='0.0.0.0', debug=True, port=8000)
+

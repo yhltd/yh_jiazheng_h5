@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>期初数 - 进销存管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @media (max-width: 768px) {
+            .responsive-table thead { display: none; }
+            .responsive-table tr {
+                display: block;
+                margin-bottom: 1rem;
+                border: 1px solid #e2e8f0;
+                border-radius: 0.75rem;
+                background: white;
+                padding: 0.5rem;
+                box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            }
+            .responsive-table td {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 0.6rem 0.75rem !important;
+                border-bottom: 1px solid #f1f5f9;
+                text-align: right !important;
+            }
+            .responsive-table td:last-child { border-bottom: none; }
+            .responsive-table td::before {
+                content: attr(data-label);
+                font-weight: 600;
+                text-align: left;
+                color: #64748b;
+                margin-right: 1rem;
+                flex-shrink: 0;
+            }
+            .initial-input {
+                width: auto !important;
+                text-align: right !important;
+            }
+        }
+        /* 新增：手机端强制表格样式 */
+        .force-table-mode {
+            display: table !important;
+            width: 100% !important;
+        }
+        .force-table-mode thead {
+            display: table-header-group !important;
+        }
+        .force-table-mode tr {
+            display: table-row !important;
+            margin-bottom: 0 !important;
+            border: none !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+        }
+        .force-table-mode td {
+            display: table-cell !important;
+            justify-content: inherit !important;
+            align-items: inherit !important;
+            padding: 0.6rem 0.4rem !important;
+            border-bottom: 1px solid #f1f5f9 !important;
+            text-align: inherit !important;
+        }
+        .force-table-mode td::before {
+            content: none !important;
+        }
+    </style>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-50 min-h-screen pb-20">
+    <nav class="bg-slate-700 text-white shadow-md p-4 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div class="flex flex-col">
+                <h1 id="sysTitle" class="text-lg font-bold leading-tight">
+                    <span class="block sm:inline"><i class="fas fa-database mr-2"></i>YH进销存</span>
+                    <span class="block sm:inline text-sm font-normal text-slate-300">浅尝版</span>
+                </h1>
+            </div>
+            <div class="flex gap-2 sm:gap-4 items-center w-full sm:w-auto justify-between sm:justify-end overflow-hidden">
+                <div id="userInfo" class="text-[10px] sm:text-xs text-slate-300 flex items-center gap-1 sm:gap-2 whitespace-nowrap">
+                    <span id="userComp" class="bg-slate-600 px-1 sm:px-2 py-1 rounded border border-slate-500">加载中...</span>
+                    <span id="userName" class="bg-slate-600 px-1 sm:px-2 py-1 rounded border border-slate-500 cursor-pointer hover:text-white transition-colors" onclick="window.location.href='profile.html'">加载中... <i class="fas fa-user-cog ml-1"></i></span>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="openModal()" class="bg-slate-600 hover:bg-slate-500 px-2 sm:px-3 py-1 rounded text-xs sm:text-sm transition-all whitespace-nowrap">+ 新增</button>
+                    <button onclick="window.location.href='/api/logout'" class="text-[10px] sm:text-xs bg-red-600 hover:bg-red-700 px-2 py-1 rounded whitespace-nowrap">退出</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+    <script>
+        async function loadSysTitle() {
+            try {
+                const res = await fetch('/api/settings');
+                const data = await res.json();
+                const name = data.system_name || 'YH进销存浅尝版';
+                const mainTitle = name.split(' ')[0] || name.split(' ')[0]; // 简单的拆分逻辑
+
+                // 为了实现手机端换行，我们将标题拆分为两部分
+                // 假设格式是 "YH进销存浅尝版" 或 "YH进销存 系统 浅尝版"
+                let titleHtml = `<i class="fas fa-database mr-2"></i>${name}`;
+                if (window.innerWidth < 640) {
+                    // 手机端尝试在“浅尝版”前换行
+                    titleHtml = `<i class="fas fa-database mr-2"></i>${name.replace('浅尝版', '<br><span class="text-sm font-normal text-slate-300">浅尝版</span>')}`;
+                }
+                document.getElementById('sysTitle').innerHTML = titleHtml;
+            } catch (e) { console.error(e); }
+        }
+        async function loadUserInfo() {
+            try {
+                const res = await fetch('/api/user_info');
+                const data = await res.json();
+                document.getElementById('userName').innerText = `用户: ${data.username}`;
+                document.getElementById('userComp').innerText = `公司: ${data.company_name}`;
+            } catch (e) { console.error(e); }
+        }
+        loadSysTitle();
+        loadUserInfo();
+    </script>
+    <div class="max-w-full mx-auto p-4 mt-4">
+        <!-- 优化后的快速筛选栏 -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
+            <div class="sm:col-span-1">
+                <label class="block text-xs font-semibold text-slate-500 mb-1">快速选择</label>
+                <button onclick="setThisMonth()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded text-sm font-medium border border-slate-300 transition-all">
+                    <i class="fas fa-calendar-alt mr-1"></i>本月
+                </button>
+            </div>
+            <div class="sm:col-span-1">
+                <label class="block text-xs font-semibold text-slate-500 mb-1">开始日期</label>
+                <input type="date" id="startDate" class="w-full border rounded px-2 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+            <div class="sm:col-span-1">
+                <label class="block text-xs font-semibold text-slate-500 mb-1">结束日期</label>
+                <input type="date" id="endDate" class="w-full border rounded px-2 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+            <div class="sm:col-span-1 relative">
+                <label class="block text-xs font-semibold text-slate-500 mb-1">商品代码</label>
+                <div class="relative">
+                    <input type="text" id="prodCode" placeholder="模糊搜索代码"
+                           onfocus="showProductList('prodCode')"
+                           oninput="filterProductList('prodCode')"
+                           class="w-full border rounded px-2 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    <div class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                        <i class="fas fa-chevron-down"></i>
+                    </div>
+                </div>
+                <div id="prodCodeList" class="hidden absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100">
+                    <!-- 选项由 JS 动态生成 -->
+                </div>
+            </div>
+            <div class="sm:col-span-1 relative">
+                <label class="block text-xs font-semibold text-slate-500 mb-1">商品名称</label>
+                <div class="relative">
+                    <input type="text" id="prodName" placeholder="搜索名称"
+                           onfocus="showProductList('prodName')"
+                           oninput="filterProductList('prodName')"
+                           class="w-full border rounded px-2 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    <div class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                        <i class="fas fa-chevron-down"></i>
+                    </div>
+                </div>
+                <div id="prodNameList" class="hidden absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100">
+                    <!-- 选项由 JS 动态生成 -->
+                </div>
+            </div>
+            <div class="flex gap-2 sm:col-span-1">
+                <button onclick="renderTable()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-bold transition-colors">
+                    <i class="fas fa-search mr-1"></i> 查询
+                </button>
+                <button onclick="resetFilters()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded text-sm font-medium border border-slate-300 transition-all">
+                    重置
+                </button>
+            </div>
+        </div>
+        <div class="flex justify-end mb-3 px-2">
+            <button onclick="deleteSelected()" id="btnDelete" class="hidden bg-red-600 hover:bg-red-500 text-white px-3 py-1 rounded text-sm transition-all shadow-sm">
+                <i class="fas fa-trash-alt mr-1"></i>删除选中
+            </button>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-3 bg-slate-50 border-b flex justify-between items-center sm:hidden">
+                <span class="text-xs font-medium text-slate-600">显示模式:</span>
+                <button onclick="toggleTableMode()" id="btnToggleMode" class="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded border border-blue-200">
+                    <i class="fas fa-table mr-1"></i> 切换至表格模式
+                </button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm responsive-table" id="initialTableMain">
+                    <thead class="bg-slate-100 text-slate-600">
+                    <tr class="uppercase">
+                        <th class="px-6 py-3 border-b font-semibold w-10 text-center">
+                            <input type="checkbox" id="selectAll" onclick="toggleAll(this)" class="rounded">
+                        </th>
+                        <th class="px-6 py-3 border-b font-semibold w-12 text-center">
+                            序号
+                        </th>
+                        <th class="px-6 py-3 border-b font-semibold">日期</th>
+                        <th class="px-6 py-3 border-b font-semibold">商品代码</th>
+                        <th class="px-6 py-3 border-b font-semibold">规格</th>
+                        <th class="px-6 py-3 border-b font-semibold">商品名称</th>
+                        <th class="px-6 py-3 border-b font-semibold text-right">期初数量</th>
+                        <th class="px-6 py-3 border-b font-semibold text-right">单价</th>
+                        <th class="px-6 py-3 border-b font-semibold text-right">边缘存量</th>
+                        <th class="px-6 py-3 border-b font-semibold text-center">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="initialTable" class="divide-y divide-slate-100"></tbody>
+            </table>
+        </div>
+    </div>
+    <div id="modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl p-6 w-full max-w-md shadow-xl">
+            <h2 class="text-xl font-bold mb-4">新增期初数据</h2>
+            <form id="initialForm" class="space-y-4">
+                <input type="date" id="pDate" class="w-full px-4 py-2 border rounded-lg">
+                    <div class="relative flex gap-2">
+                        <input type="text" id="pCode" placeholder="商品代码" required
+                               onfocus="showProductList('pCode')"
+                               oninput="filterProductList('pCode')"
+                               class="w-full px-4 py-2 border rounded-lg">
+                        <button type="button" onclick="triggerPhoto('pCode')" class="bg-slate-100 text-slate-700 px-3 py-2 rounded-lg hover:bg-slate-200 transition-colors" title="拍照识别">
+                            <i class="fas fa-camera text-lg"></i>
+                        </button>
+                    </div>
+                    <input type="file" id="pCodePhotoInput" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoUpload(this, 'pCode')">
+                    <div id="pCodeList" class="hidden absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100">
+                        <!-- 选项由 JS 动态生成 -->
+                    </div>
+                <input type="text" id="pName" placeholder="商品名称" required class="w-full px-4 py-2 border rounded-lg">
+                <input type="text" id="pSpec" placeholder="规格" class="w-full px-4 py-2 border rounded-lg">
+                <input type="number" id="pQty" placeholder="期初数量" step="0.01" required class="w-full px-4 py-2 border rounded-lg">
+                <input type="number" id="pPrice" placeholder="单价" step="0.01" required class="w-full px-4 py-2 border rounded-lg">
+                <input type="number" id="pMinStock" placeholder="边缘存量" step="0.01" class="w-full px-4 py-2 border rounded-lg">
+                <div class="flex gap-3 mt-6">
+                    <button type="button" onclick="closeModal()" class="flex-1 bg-slate-200 py-2 rounded-lg">取消</button>
+                    <button type="submit" class="flex-1 bg-slate-800 text-white py-2 rounded-lg">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <footer class="fixed bottom-0 left-0 right-0 bg-white border-t p-2 flex justify-around text-xs text-slate-500">
+        <a href="inbound.html" class="flex flex-col items-center hover:text-slate-800"><i class="fas fa-download text-lg mb-1"></i>入库</a>
+        <a href="outbound.html" class="flex flex-col items-center hover:text-slate-800"><i class="fas fa-upload text-lg mb-1"></i>出库</a>
+        <a href="initial.html" class="flex flex-col items-center text-slate-800 font-bold"><i class="fas fa-database text-lg mb-1"></i>期初</a>
+        <a href="detail.html" class="flex flex-col items-center hover:text-slate-800"><i class="fas fa-list text-lg mb-1"></i>明细</a>
+        <a href="summary.html" class="flex flex-col items-center hover:text-slate-800"><i class="fas fa-chart-pie text-lg mb-1"></i>汇总</a>
+    </footer>
+    <script>
+        let globalProducts = [];
+
+        async function loadProductList() {
+            try {
+                const res = await fetch('/api/products');
+                globalProducts = await res.json();
+            } catch (e) { console.error('Load products error:', e); }
+        }
+
+        function showProductList(id) {
+            const listDiv = document.getElementById(id + 'List');
+            listDiv.classList.remove('hidden');
+            updateProductListUI(id);
+        }
+
+        function filterProductList(id) {
+            const val = document.getElementById(id).value.toLowerCase();
+            const filtered = globalProducts.filter(p =>
+                p.ProductCode.toLowerCase().includes(val) ||
+                p.ProductName.toLowerCase().includes(val)
+            );
+            updateProductListUI(id, filtered);
+        }
+
+        function updateProductListUI(id, data = globalProducts) {
+            const listDiv = document.getElementById(id + 'List');
+            if (!listDiv) return;
+            if (data.length === 0) {
+                listDiv.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">无匹配商品</div>';
+                return;
+            }
+            listDiv.innerHTML = data.map(p => `
+                <div class="px-4 py-3 text-sm text-slate-700 hover:bg-blue-50 cursor-pointer transition-colors"
+                     onclick="selectProduct('${id}', '${p.ProductCode}', '${p.ProductName}')">
+                    <div class="font-medium">${p.ProductName}</div>
+                    <div class="text-xs text-slate-400">${p.ProductCode} ${p.Specification ? ' | ' + p.Specification : ''}</div>
+                </div>
+            `).join('');
+        }
+
+        function selectProduct(id, code, name) {
+            const product = globalProducts.find(p => p.ProductCode === code);
+
+            if (id === 'prodCode') {
+                document.getElementById('prodCode').value = code;
+                document.getElementById('prodName').value = name;
+            } else if (id === 'prodName') {
+                document.getElementById('prodName').value = name;
+                document.getElementById('prodCode').value = code;
+            } else if (id === 'pCode') {
+                document.getElementById('pCode').value = code;
+                document.getElementById('pName').value = name;
+                if (product) {
+                    document.getElementById('pSpec').value = product.Specification || '';
+                    document.getElementById('pPrice').value = product.InitialPrice || '';
+                }
+            }
+
+            const listDiv = document.getElementById(id + 'List');
+            if (listDiv) listDiv.classList.add('hidden');
+        }
+
+        function triggerPhoto(targetId) {
+            const inputId = targetId === 'pCode' ? 'pCodePhotoInput' : null;
+            if (inputId) document.getElementById(inputId).click();
+        }
+
+        async function handlePhotoUpload(input, targetId = 'pCode') {
+            if (!input.files || !input.files[0]) return;
+
+            const file = input.files[0];
+            const formData = new FormData();
+            formData.append('image', file);
+
+            const targetInput = document.getElementById(targetId);
+            const originalValue = targetInput.value;
+            targetInput.value = "识别中...";
+            targetInput.disabled = true;
+
+            try {
+                const response = await fetch('/api/scan_image', {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    targetInput.value = result.code;
+                    if (targetId === 'pCode') {
+                        // 识别前先清空名称，避免旧信息干扰
+                        document.getElementById('pName').value = "";
+
+                        // 模拟 selectProduct 的逻辑，填充名称和规格
+                        const product = globalProducts.find(p => p.ProductCode === result.code);
+                        if (product) {
+                            document.getElementById('pName').value = product.ProductName;
+                            document.getElementById('pSpec').value = product.Specification || '';
+                            document.getElementById('pPrice').value = product.InitialPrice || '';
+                        } else {
+                            // 此时不填入任何提示文字，保持为空，由 placeholder 引导用户
+                            document.getElementById('pName').value = "";
+                        }
+                    }
+                } else {
+                    alert(result.message || "识别失败");
+                    targetInput.value = originalValue;
+                }
+            } catch (e) {
+                alert("网络错误，请检查后端服务");
+                targetInput.value = originalValue;
+            } finally {
+                targetInput.disabled = false;
+                input.value = "";
+            }
+        }
+
+        window.addEventListener('click', (e) => {
+            if (!e.target.closest('.relative')) {
+                const lists = ['prodCodeList', 'prodNameList', 'pCodeList'];
+                lists.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.classList.add('hidden');
+                });
+            }
+        });
+
+        function openModal() { document.getElementById('modal').classList.remove('hidden'); }
+        function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+
+        async function renderTable() {
+            try {
+                const startDate = document.getElementById('startDate').value;
+                const endDate = document.getElementById('endDate').value;
+                const prodCode = document.getElementById('prodCode').value;
+                const prodName = document.getElementById('prodName').value;
+
+                const params = new URLSearchParams();
+                if (startDate) params.append('start_date', startDate);
+                if (endDate) params.append('end_date', endDate);
+                if (prodCode) params.append('prod_code', prodCode);
+                if (prodName) params.append('prod_name', prodName);
+
+                const response = await fetch(`/api/initial?${params.toString()}`);
+                const data = await response.json();
+                document.getElementById('initialTable').innerHTML = data.map((item, index) => {
+                    const rowNum = index + 1;
+                    return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-6 py-4 text-center" data-label="选中">
+                            <input type="checkbox" class="row-checkbox rounded" value="${item.ProductCode}" onchange="updateDeleteBtn()">
+                        </td>
+                        <td class="px-6 py-4 text-center" data-label="序号">${rowNum}</td>
+                        <td class="px-6 py-4 text-slate-500" data-label="日期">
+                            <input type="date" data-field="date" data-code="${item.ProductCode}" class="initial-input block text-sm text-slate-500 border-none p-0 focus:ring-0 outline-none w-full" value="${item.TransDate || ''}">
+                        </td>
+                        <td class="px-6 py-4 font-mono font-bold" data-label="代码">${item.ProductCode}</td>
+                        <td class="px-6 py-4" data-label="规格">
+                            <input type="text" data-field="specification" data-code="${item.ProductCode}" class="initial-input block text-sm text-slate-700 border-none p-0 focus:ring-0 outline-none w-full" value="${item.Specification || ''}">
+                        </td>
+                        <td class="px-6 py-4" data-label="名称">${item.ProductName}</td>
+                        <td class="px-6 py-4 text-right" data-label="期初数量">
+                            <input type="number" step="0.01" data-field="qty" data-code="${item.ProductCode}" class="initial-input w-24 text-right border rounded px-1 focus:outline-blue-500" value="${parseFloat(item.InitialQty || 0).toFixed(2)}">
+                        </td>
+                        <td class="px-6 py-4 text-right" data-label="单价">
+                            <input type="number" step="0.01" data-field="price" data-code="${item.ProductCode}" class="initial-input w-24 text-right border rounded px-1 focus:outline-blue-500" value="${parseFloat(item.InitialPrice || 0).toFixed(2)}">
+                        </td>
+                        <td class="px-6 py-4 text-right" data-label="边缘存量">
+                            <input type="number" step="0.01" data-field="min_stock" data-code="${item.ProductCode}" class="initial-input w-24 text-right border rounded px-1 focus:outline-blue-500" value="${parseFloat(item.MinimumStock || 0).toFixed(2)}">
+                        </td>
+                        <td class="px-6 py-4 text-center" data-label="操作">
+                            <div class="flex items-center justify-center gap-3">
+                                <button onclick="saveRow('${item.ProductCode}')" class="text-blue-500 hover:text-blue-700" title="保存"><i class="fas fa-save"></i></button>
+                                <button onclick="deleteItem('${item.ProductCode}')" class="text-red-500 hover:text-red-700" title="删除"><i class="fas fa-trash"></i></button>
+                            </div>
+                        </td>
+                    </tr>`;
+                }).join('') || '<tr class="text-center"><td colspan="10" class="p-10 text-slate-400">暂无期初数据</td></tr>';
+
+                updateDeleteBtn();
+            } catch (e) {
+                console.error("Fetch error:", e);
+                document.getElementById('initialTable').innerHTML = '<tr class="text-center"><td colspan="9" class="p-10 text-red-500">数据加载失败</td></tr>';
+            }
+        }
+
+        function toggleAll(source) {
+            const checkboxes = document.querySelectorAll('.row-checkbox');
+            checkboxes.forEach(cb => cb.checked = source.checked);
+            updateDeleteBtn();
+        }
+
+        function updateDeleteBtn() {
+            const anyChecked = document.querySelectorAll('.row-checkbox:checked').length > 0;
+            const btn = document.getElementById('btnDelete');
+            if (btn) btn.classList.toggle('hidden', !anyChecked);
+        }
+
+        async function deleteSelected() {
+            const selectedCodes = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(cb => cb.value);
+            if (!confirm(`确定要删除选中的 ${selectedCodes.length} 条期初数据吗？`)) return;
+
+            try {
+                for (const code of selectedCodes) {
+                    await fetch('/api/initial', {
+                        method: 'DELETE',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ code: code })
+                    });
+                }
+                alert('选中项已删除');
+                renderTable();
+            } catch (e) {
+                alert('批量删除过程中出现错误');
+            }
+        }
+
+        function resetFilters() {
+            document.getElementById('startDate').value = '';
+            document.getElementById('endDate').value = '';
+            document.getElementById('prodCode').value = '';
+            document.getElementById('prodName').value = '';
+            renderTable();
+        }
+
+        function toggleTableMode() {
+            const table = document.getElementById('initialTableMain');
+            const btn = document.getElementById('btnToggleMode');
+            const isTableMode = table.classList.contains('force-table-mode');
+
+            if (isTableMode) {
+                table.classList.remove('force-table-mode');
+                btn.innerHTML = '<i class="fas fa-table mr-1"></i> 切换至表格模式';
+                btn.className = 'text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded border border-blue-200';
+                localStorage.setItem('initial_table_mode', 'card');
+            } else {
+                table.classList.add('force-table-mode');
+                btn.innerHTML = '<i class="fas fa-list mr-1"></i> 切换至卡片模式';
+                btn.className = 'text-xs bg-slate-200 text-slate-700 px-2 py-1 rounded border border-slate-300';
+                localStorage.setItem('initial_table_mode', 'table');
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadProductList();
+            const savedMode = localStorage.getItem('initial_table_mode');
+            if (savedMode === 'table') {
+                toggleTableMode();
+            }
+            renderTable();
+        });
+
+        function setThisMonth() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = now.getMonth();
+            const firstDay = new Date(year, month, 1);
+
+            const formatDate = (date) => {
+                const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+                return d.toISOString().split('T')[0];
+            };
+
+            document.getElementById('startDate').value = formatDate(firstDay);
+            document.getElementById('endDate').value = formatDate(now);
+            renderTable();
+        }
+
+        async function saveRow(code) {
+            const inputs = document.querySelectorAll(`.initial-input[data-code="${code}"]`);
+            const updates = {};
+            inputs.forEach(input => {
+                if (input.dataset.field === 'specification' || input.dataset.field === 'date') {
+                    updates[input.dataset.field] = input.value;
+                } else {
+                    updates[input.dataset.field] = parseFloat(input.value);
+                }
+            });
+
+            try {
+                const response = await fetch('/api/initial', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code: code, ...updates })
+                });
+                if (response.ok) {
+                    alert('保存成功');
+                    renderTable();
+                } else {
+                    alert('保存失败');
+                }
+            } catch (e) {
+                alert('网络错误');
+            }
+        }
+
+        async function deleteItem(code) {
+            if (!confirm(`确定要删除商品 ${code} 的期初数据吗？`)) return;
+            try {
+                const response = await fetch('/api/initial', {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code: code })
+                });
+                if (response.ok) {
+                    renderTable();
+                } else {
+                    alert('删除失败');
+                }
+            } catch (e) {
+                alert('网络错误');
+            }
+        }
+
+        document.getElementById('initialForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const data = {
+                date: document.getElementById('pDate').value,
+                code: document.getElementById('pCode').value,
+                name: document.getElementById('pName').value,
+                specification: document.getElementById('pSpec').value,
+                qty: parseFloat(document.getElementById('pQty').value),
+                price: parseFloat(document.getElementById('pPrice').value),
+                min_stock: parseFloat(document.getElementById('pMinStock').value || 0)
+            };
+            try {
+                const response = await fetch('/api/initial', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (response.ok) {
+                    closeModal();
+                    this.reset();
+                    renderTable();
+                } else {
+                    alert('保存失败');
+                }
+            } catch (e) {
+                alert('网络错误，请检查后端服务');
+            }
+        };
+        renderTable();
+    </script>
+</body>
+</html>

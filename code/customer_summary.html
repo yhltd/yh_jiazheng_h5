@@ -19,48 +19,66 @@
 
     <div class="max-w-md mx-auto p-4">
         <!-- 筛选卡片 -->
-        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mb-6">
+        <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 mb-6">
             <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center">
                 <i class="fas fa-filter mr-2 text-indigo-600"></i> 筛选统计
             </h2>
             <div class="space-y-4">
                 <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-500 mb-1">开始日期</label>
-                        <input type="date" id="startDate" class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                    <div class="relative">
+                        <label class="block text-xs font-medium text-slate-500 mb-1 ml-1">开始日期</label>
+                        <div class="relative">
+                            <i class="fas fa-calendar-alt absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="date" id="startDate" class="w-full pl-9 pr-3 py-2 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500 border-slate-200">
+                        </div>
                     </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-500 mb-1">结束日期</label>
-                        <input type="date" id="endDate" class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                    <div class="relative">
+                        <label class="block text-xs font-medium text-slate-500 mb-1 ml-1">结束日期</label>
+                        <div class="relative">
+                            <i class="fas fa-calendar-check absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="date" id="endDate" class="w-full pl-9 pr-3 py-2 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500 border-slate-200">
+                        </div>
                     </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-500 mb-1">服务项目</label>
-                    <select id="serviceSelect" class="w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500">
-                        <option value="">全部服务</option>
-                    </select>
+                <div class="relative">
+                    <label class="block text-xs font-medium text-slate-500 mb-1 ml-1">服务项目</label>
+                    <div class="relative">
+                        <i class="fas fa-list-ul absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <select id="serviceSelect" class="w-full pl-9 pr-3 py-2 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500 border-slate-200 appearance-none">
+                            <option value="">全部服务</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="flex gap-3 pt-2">
-                    <button onclick="resetFilters()" class="flex-1 py-2 rounded-lg bg-slate-100 text-slate-600 text-sm font-medium hover:bg-slate-200 transition-colors">重置</button>
-                    <button onclick="fetchSummary()" class="flex-1 py-2 rounded-lg bg-indigo-600 text-white text-sm font-bold shadow-md hover:bg-indigo-700 transition-colors">查询汇总</button>
+                    <button onclick="resetFilters()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-sm font-medium hover:bg-slate-200 transition-colors">重置</button>
+                    <button onclick="fetchSummary()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold shadow-md hover:bg-indigo-700 transition-all active:scale-95">查询汇总</button>
                 </div>
             </div>
         </div>
 
         <!-- 结果展示区 -->
         <div id="resultSection" class="space-y-4">
-            <div class="bg-indigo-600 p-6 rounded-2xl shadow-lg text-white text-center">
-                <p class="text-indigo-100 text-sm font-medium mb-1">统计总支出</p>
-                <h3 class="text-4xl font-bold" id="totalAmount">￥0.00</h3>
+            <div class="bg-gradient-to-br from-indigo-600 to-blue-700 p-8 rounded-3xl shadow-xl text-white text-center relative overflow-hidden">
+                <div class="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-white/10 rounded-full blur-2xl"></div>
+                <div class="absolute bottom-0 left-0 -mb-4 -ml-4 w-20 h-20 bg-blue-400/20 rounded-full blur-xl"></div>
+                <p class="text-indigo-100 text-sm font-medium mb-2 relative z-10">统计总支出</p>
+                <h3 class="text-5xl font-bold mb-1 relative z-10" id="totalAmount">￥0.00</h3>
+                <div class="text-indigo-200 text-[10px] relative z-10">数据实时同步自您的服务记录</div>
             </div>
             <div class="grid grid-cols-2 gap-4">
-                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 text-center">
+                <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 text-center group hover:border-indigo-200 transition-all">
+                    <div class="w-10 h-10 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform">
+                        <i class="fas fa-receipt text-lg"></i>
+                    </div>
                     <p class="text-slate-500 text-xs mb-1">总单数</p>
-                    <p class="text-xl font-bold text-slate-800" id="totalCount">0</p>
+                    <p class="text-2xl font-bold text-slate-800" id="totalCount">0</p>
                 </div>
-                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 text-center">
+                <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 text-center group hover:border-indigo-200 transition-all">
+                    <div class="w-10 h-10 bg-green-50 text-green-600 rounded-2xl flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform">
+                        <i class="fas fa-chart-line text-lg"></i>
+                    </div>
                     <p class="text-slate-500 text-xs mb-1">平均单价</p>
-                    <p class="text-xl font-bold text-slate-800" id="avgPrice">￥0.00</p>
+                    <p class="text-2xl font-bold text-slate-800" id="avgPrice">￥0.00</p>
                 </div>
             </div>
         </div>

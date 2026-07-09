@@ -67,16 +67,16 @@
     </div>
 
     <footer class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around py-3 text-slate-400">
-        <a href="customer_home.html" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
-            <i class="fas fa-home text-xl mb-1"></i><span class="text-xs">首页</span>
+        <a href="staff_tasks.html" class="flex flex-col items-center hover:text-emerald-600 transition-colors">
+            <i class="fas fa-list-ul text-xl mb-1"></i><span class="text-xs">任务厅</span>
         </a>
-        <a href="customer_summary.html" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
-            <i class="fas fa-chart-pie text-xl mb-1"></i><span class="text-xs">汇总</span>
+        <a href="order_execute.html" class="flex flex-col items-center hover:text-emerald-600 transition-colors">
+            <i class="fas fa-tools text-xl mb-1"></i><span class="text-xs">服务中</span>
         </a>
-        <a href="order_detail.html" class="flex flex-col items-center text-indigo-600 font-bold">
+        <a href="order_detail.html" class="flex flex-col items-center text-emerald-600 font-bold">
             <i class="fas fa-calendar-check text-xl mb-1"></i><span class="text-xs">订单</span>
         </a>
-        <a href="profile.html" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
+        <a href="profile.html" class="flex flex-col items-center hover:text-emerald-600 transition-colors">
             <i class="fas fa-user text-xl mb-1"></i><span class="text-xs">我的</span>
         </a>
     </footer>
@@ -89,6 +89,7 @@
                 // 获取用户信息
                 const userRes = await fetch('/api/profile');
                 const userData = await userRes.json();
+                window.userData = userData; // 将用户信息保存到全局变量以便在 renderOrders中使用
                 document.getElementById('userGreeting').innerText = `你好, ${userData.username}`;
 
                 const res = await fetch('/api/my_orders');
@@ -142,7 +143,7 @@
                             </button>
                         </div>
                     ` : ''}
-                    ${o.status === '已完成' ? `
+                    ${o.status === '已完成' && userData.role === 'customer' ? `
                         <button onclick="openReviewModal(${o.id}, ${o.staff_id})" class="w-full py-2 bg-slate-100 text-slate-600 rounded-lg text-sm font-medium hover:bg-indigo-50 hover:text-indigo-600 transition-colors">
                             评价服务
                         </button>

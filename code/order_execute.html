@@ -13,8 +13,9 @@
             <h1 class="text-xl font-bold flex items-center">
                 <i class="fas fa-tools mr-2"></i> 服务执行
             </h1>
-            <div class="flex items-center gap-4">
-                <a href="staff_tasks.html" class="text-emerald-200 hover:text-white"><i class="fas fa-list-ul text-xl"></i></a>
+            <div id="userInfo" class="text-sm flex items-center gap-3">
+                <span id="userName" class="bg-emerald-500 px-2 py-1 rounded border border-emerald-400">加载中...</span>
+                <a href="profile.html" class="text-emerald-200 hover:text-white"><i class="fas fa-user-circle text-xl"></i></a>
                 <a href="/api/logout" class="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-xs transition-colors flex items-center gap-1">
                     <i class="fas fa-sign-out-alt"></i> 退出
                 </a>
@@ -50,6 +51,9 @@
         <a href="order_execute.html" class="flex flex-col items-center text-emerald-600 font-bold">
             <i class="fas fa-tools text-xl mb-1"></i><span class="text-xs">服务中</span>
         </a>
+        <a href="order_detail.html" class="flex flex-col items-center hover:text-emerald-600 transition-colors">
+            <i class="fas fa-calendar-check text-xl mb-1"></i><span class="text-xs">订单</span>
+        </a>
         <a href="profile.html" class="flex flex-col items-center hover:text-emerald-600 transition-colors">
             <i class="fas fa-user text-xl mb-1"></i><span class="text-xs">我的</span>
         </a>
@@ -60,6 +64,11 @@
 
         async function init() {
             try {
+                // 获取用户信息
+                const userRes = await fetch('/api/profile');
+                const userData = await userRes.json();
+                document.getElementById('userName').innerText = userData.username;
+
                 const res = await fetch('/api/staff/active_order');
                 const order = await res.json();
 
