@@ -1,81 +1,92 @@
 
-C:\iis_jxc\yh_jiazheng_h5\code>python app.py
- * Serving Flask app 'app'
- * Debug mode: on
-WARNING: This is a development server. Do not use it in a production deployment.
- Use a production WSGI server instead.
- * Running on all addresses (0.0.0.0)
- * Running on http://127.0.0.1:8000
- * Running on http://172.21.16.16:8000
-Press CTRL+C to quit
- * Restarting with stat
- * Debugger is active!
- * Debugger PIN: 136-249-557
-223.102.16.243 - - [13/Jul/2026 15:50:31] code 400, message Bad request version
-('\x00\x12\x00\x10\x04\x03\x08\x04\x04\x01\x05\x03\x08\x05\x05\x01\x08\x06\x06\x
-01\x00\x17\x00\x00\x00')
-223.102.16.243 - - [13/Jul/2026 15:50:31] "\x16\x03\x01\x06±\x01\x00\x06­\x03\x
-03\x01Ã/\x16\x96ÃÔ¢0e\x0c üL\x92l¸=6Ö\x02\x80{Ùf^rþS±$é ¹\x1d*\x8a{¸m@ñÀ[nÑ\x0
-cKÇ\x85+ñQd\x96½Í\x8b®+\x84t¢¸µ\x00 \x9a\x9a\x13\x01\x13\x02\x13\x03À+À/À,À0Ì©Ì
-¨À\x13À\x14\x00\x9c\x00\x9d\x00/\x005\x01\x00\x06Dºº\x00\x00\x00\x1b\x00\x03\x0
-2\x00\x02DÍ\x00\x05\x00\x03\x02h2\x00\x0b\x00\x02\x01\x00\x00+\x00\x07\x06ÊÊ\x03
-\x04\x03\x03\x00-\x00\x02\x01\x01\x00\x12\x00\x00\x00\x0d\x00\x12\x00\x10\x04\x0
-3\x08\x04\x04\x01\x05\x03\x08\x05\x05\x01\x08\x06\x06\x01\x00\x17\x00\x00\x00" 4
-00 -
-223.102.16.243 - - [13/Jul/2026 15:50:31] code 400, message Bad request syntax (
-'\x16\x03\x01\x06±\x01\x00\x06\xad\x03\x03\x84Ê²0ú$\x96;à\x08\x1aFcb÷ªð\x84!üW
-\x90ÖHxM%')
-223.102.16.243 - - [13/Jul/2026 15:50:31] "\x16\x03\x01\x06±\x01\x00\x06­\x03\x
-03\x84Ê²0ú$\x96;à\x08\x1aFcb÷ªð\x84!üW\x90ÖHxM%" 400 -
-223.102.16.243 - - [13/Jul/2026 15:50:33] "GET / HTTP/1.1" 304 -
-223.102.16.243 - - [13/Jul/2026 15:50:34] "GET /favicon.ico HTTP/1.1" 302 -
-223.102.16.243 - - [13/Jul/2026 15:50:34] "GET /api/profile HTTP/1.1" 200 -
-223.102.16.243 - - [13/Jul/2026 15:50:34] "GET /customer_home.html HTTP/1.1" 304
- -
-223.102.16.243 - - [13/Jul/2026 15:50:34] "GET /api/services HTTP/1.1" 200 -
-223.102.16.243 - - [13/Jul/2026 15:50:38] "POST /api/orders/create HTTP/1.1" 201
- -
-223.102.16.243 - - [13/Jul/2026 15:50:38] "GET /payment.html?order_id=44&txn_id=
-TXN48955EBDB019&amount=0.01 HTTP/1.1" 200 -
-223.102.16.243 - - [13/Jul/2026 15:50:39] "GET /favicon.ico HTTP/1.1" 302 -
-223.102.16.243 - - [13/Jul/2026 15:50:39] "GET /customer_home.html HTTP/1.1" 304
- -
-223.102.16.243 - - [13/Jul/2026 15:50:41] "POST /api/payments/create_pay_link HT
-TP/1.1" 200 -
---- ALIPAY NOTIFY RECEIVED ---
-Data: {'gmt_create': '2026-07-13 15:50:51', 'charset': 'utf-8', 'gmt_payment': '
-2026-07-13 15:50:58', 'notify_time': '2026-07-13 15:50:59', 'subject': 'YH家政服
-务订单', 'sign': 'd1JfvuwIWcqMLfXRd3CyaPRLhnR4xrEjakWNdmb/HVWP+cQEO0gGeMRSrIBoy1
-Mb+6RS23zCMM5YGGnpc+AO+4MVaIW42j7i9YTuESGVG200KnK/s1gyhH4tjIv6y7WXdcwt5c0IIghPhV
-9UfiU4Z9QQP+7DpJU1PLpbwADXEBlC0vPu7dmOOcbzNdkCQtxzfFmstc4kfiF1XMldL3VvDopuAQmMMK
-nIm29Y80YwfqQRzXKQO3QupcTF1egd5RT8s2/szgBDN187fH0Yd9f5XQOVGkQFJeN/Y+a3hq8ALqC1d7
-hr/veP9VWRY//V3oZK/dnv8e8w+chbGDb94Xwmzg==', 'merchant_app_id': '202100614565871
-3', 'invoice_amount': '0.01', 'buyer_open_id': '006jFEu-2durN_9_t6dmBPx0qjeVCwKG
-m39bvrauwan3lg5', 'version': '1.0', 'notify_id': '202607130122215505907106147960
-6246', 'fund_bill_list': '[{"amount":"0.01","fundChannel":"ALIPAYACCOUNT"}]', 'n
-otify_type': 'trade_status_sync', 'out_trade_no': 'B669_TXN48955EBDB019', 'total
-_amount': '0.01', 'trade_status': 'TRADE_SUCCESS', 'trade_no': '2026071322001471
-061414272308', 'auth_app_id': '2021006145658713', 'receipt_amount': '0.01', 'poi
-nt_amount': '0.00', 'app_id': '2021006145658713', 'buyer_pay_amount': '0.01', 's
-ign_type': 'RSA2', 'seller_id': '2088831883438037'}
-----------------------------
-Attempting fallback order_id extraction: TXN48955EBDB019
-SUCCESS: Order TXN48955EBDB019 updated to '待接单' via alipay_notify
-127.0.0.1 - - [13/Jul/2026 15:50:59] "POST /api/payments/alipay_notify HTTP/1.1"
- 200 -
-127.0.0.1 - - [13/Jul/2026 15:51:15] "GET /api/payments/pay_success?charset=utf-
-8&out_trade_no=B669_TXN48955EBDB019&method=alipay.trade.page.pay.return&total_am
-ount=0.01&sign=RLV63YshuncDFeiaeRrmuyoLvvni%2B2/Wh1H0Q3q2wft2VjWOuO24IiIRU3gaFX8
-as7P8wiUPE6c9Y7TvmMXToPUwdfYpEMovp/W3uWMneZQLlholdcRBv7oBi1cVsRKFHEKJZtoEjoMe0bN
-mxVh7pFZj18xwq%2B1ZPi6Ot14rW/qxOH7eyZvPJqAAd3mUx1UwRryvFSplrF4eAaqfymk4RcX2EAgv3
-Y2BOXKNS4wRlxFarWL1aoTGWVmJrytYVlGxnDaku%2B77bAl40px6TD84NVYYqjBbJ%2BnHF71QsyCjQ
-R%2Bp8YD1dYV5v4RiY3cyvrLlkrMSlqOPg8pj%2BMbBX6eJDA%3D%3D&trade_no=202607132200147
-1061414272308&auth_app_id=2021006145658713&version=1.0&app_id=2021006145658713&s
-ign_type=RSA2&seller_id=2088831883438037&timestamp=2026-07-13+15:51:11 HTTP/1.1"
- 200 -
-127.0.0.1 - - [13/Jul/2026 15:51:19] "GET / HTTP/1.1" 304 -
-127.0.0.1 - - [13/Jul/2026 15:51:19] "GET /api/profile HTTP/1.1" 200 -
-127.0.0.1 - - [13/Jul/2026 15:51:20] "GET /api/services HTTP/1.1" 200 -
-127.0.0.1 - - [13/Jul/2026 15:51:32] "GET /order_detail.html HTTP/1.1" 304 -
-127.0.0.1 - - [13/Jul/2026 15:51:32] "GET /api/profile HTTP/1.1" 200 -
-127.0.0.1 - - [13/Jul/2026 15:51:32] "GET /api/my_orders HTTP/1.1" 200 -
+27.0.0.1 - - [20/Jul/2026 14:55:09] "GET / HTTP/1.1" 304 -
+23.102.16.243 - - [20/Jul/2026 14:55:09] "GET /api/messages/list HTTP/1.1" 200
+
+27.0.0.1 - - [20/Jul/2026 14:55:10] "GET /api/profile HTTP/1.1" 200 -
+27.0.0.1 - - [20/Jul/2026 14:55:10] "GET /api/services HTTP/1.1" 200 -
+23.102.16.243 - - [20/Jul/2026 14:55:14] "GET /api/messages/list HTTP/1.1" 200
+
+23.102.16.243 - - [20/Jul/2026 14:55:16] code 400, message Bad request version
+'Ø\x89\x9e\x03R<ú\x1bì¬bN¥ï]\x11%\x93')
+23.102.16.243 - - [20/Jul/2026 14:55:16] "\x16\x03\x01\x07\x11\x01\x00\x07\x0d\
+03\x03ô\x8c\x81»Ñô\x1e\x9eK\x10\x0cg\x08[ù×²­r@©\x0eå&oBÖß\x88*ÅÏ Ø\x89\x9e\x0
+R<ú\x1bì¬bN¥ï]\x11%\x93" 400 -
+23.102.16.243 - - [20/Jul/2026 14:55:16] code 400, message Bad request version
+'$SXÝÈG\x92d\x19_s=É\x90SÑ\x14')
+23.102.16.243 - - [20/Jul/2026 14:55:16] "\x16\x03\x01\x06ñ\x01\x00\x06í\x03\x0
+ø\x82ÿ\x0búN\x8díCÇå\x89>Ù\x8e4÷-¼ëÎ.T×\x1ejÓ£\x86À\x161 Óye\x93Ñþo¥\x95\x839
+\x0f\x94\x9a\x11Q|}\x92¢è¼ö\x82\x8cI¡³»ç;\x00 êê\x13\x01\x13\x02\x13\x03À+À/À,À
+Ì©Ì¨À\x13À\x14\x00\x9c\x00\x9d\x00/\x005\x01\x00\x06\x84ZZ\x00\x00\x00\x05\x00
+x05\x01\x00\x00\x00\x00þ\x0d\x00ú\x00\x00\x01\x00\x01'\x00 $SXÝÈG\x92d\x19_s=É\
+90SÑ\x14" 400 -
+23.102.16.243 - - [20/Jul/2026 14:55:18] "GET /customer_home.html HTTP/1.1" 304
+-
+23.102.16.243 - - [20/Jul/2026 14:55:19] "GET /api/profile HTTP/1.1" 200 -
+23.102.16.243 - - [20/Jul/2026 14:55:19] "GET /api/messages/list HTTP/1.1" 200
+
+23.102.16.243 - - [20/Jul/2026 14:55:19] "GET /favicon.ico HTTP/1.1" 304 -
+23.102.16.243 - - [20/Jul/2026 14:55:19] "GET /api/services HTTP/1.1" 200 -
+23.102.16.243 - - [20/Jul/2026 14:55:20] "GET /customer_home.html HTTP/1.1" 304
+-
+23.102.16.243 - - [20/Jul/2026 14:55:20] "GET /api/profile HTTP/1.1" 200 -
+23.102.16.243 - - [20/Jul/2026 14:55:20] "GET /favicon.ico HTTP/1.1" 304 -
+23.102.16.243 - - [20/Jul/2026 14:55:21] "GET /api/services HTTP/1.1" 200 -
+23.102.16.243 - - [20/Jul/2026 14:55:24] "GET /api/messages/list HTTP/1.1" 200
+
+23.102.16.243 - - [20/Jul/2026 14:55:24] "GET /api/profile HTTP/1.1" 200 -
+23.102.16.243 - - [20/Jul/2026 14:55:27] "POST /api/orders/create HTTP/1.1" 201
+-
+23.102.16.243 - - [20/Jul/2026 14:55:27] "GET /payment.html?order_id=69&txn_id=
+XNAF8904130A38&amount=0.01 HTTP/1.1" 200 -
+23.102.16.243 - - [20/Jul/2026 14:55:28] "GET /api/my_coupons HTTP/1.1" 200 -
+23.102.16.243 - - [20/Jul/2026 14:55:28] "GET /favicon.ico HTTP/1.1" 304 -
+23.102.16.243 - - [20/Jul/2026 14:55:29] "GET /api/messages/list HTTP/1.1" 200
+
+23.102.16.243 - - [20/Jul/2026 14:55:30] "POST /api/payments/create_pay_link HT
+P/1.1" 200 -
+23.102.16.243 - - [20/Jul/2026 14:55:34] "GET /api/messages/list HTTP/1.1" 200
+
+23.102.16.243 - - [20/Jul/2026 14:55:39] "GET /api/messages/list HTTP/1.1" 200
+
+23.102.16.243 - - [20/Jul/2026 14:55:44] "GET /api/messages/list HTTP/1.1" 200
+
+23.102.16.243 - - [20/Jul/2026 14:55:49] "GET /api/messages/list HTTP/1.1" 200
+
+-- ALIPAY NOTIFY RECEIVED ---
+ata: {'gmt_create': '2026-07-20 14:55:46', 'charset': 'utf-8', 'gmt_payment': '
+026-07-20 14:55:53', 'notify_time': '2026-07-20 14:55:53', 'subject': '小海洋服
+务订单', 'sign': 'GKvRClUMGZLE+iZpjfQUGnZGB0G/XsoYeE1gK41Jgeuc5cwRGjrL9M8nx3c7EH
+gbkmiv4cn/JagWehEjzvppi36BlIeZs5D3+q2+SSZmbtzoiaxkF6RblyNnVFGJutCNSyg2Bh/+eugfD
+IqY9rKoTupujCurWPKodwO49YnAEQMpHRDJw6/FQ2FoCUzlIGSxY878w8NBTDUcjngeube0ME1AYhKN
+kRFzYylJQJwvxroWSxoBxgqfoOSQ9SJdBBAhGyfMsWl/gTNnmlUihwRbludmcF/ZpDBE+XPHam7/BAO
+BsByOzxwKcLbjs7TPDb6cpQj7A1MnVlRcHp72hQ==', 'merchant_app_id': '202100614565871
+', 'invoice_amount': '0.01', 'buyer_open_id': '006jFEu-2durN_9_t6dmBPx0qjeVCwKG
+39bvrauwan3lg5', 'version': '1.0', 'notify_id': '202607200122214555307106142676
+707', 'fund_bill_list': '[{"amount":"0.01","fundChannel":"ALIPAYACCOUNT"}]', 'n
+tify_type': 'trade_status_sync', 'out_trade_no': '27A3_TXNAF8904130A38', 'total
+amount': '0.01', 'trade_status': 'TRADE_SUCCESS', 'trade_no': '2026072022001471
+61404290099', 'auth_app_id': '2021006145658713', 'receipt_amount': '0.01', 'poi
+t_amount': '0.00', 'app_id': '2021006145658713', 'buyer_pay_amount': '0.01', 's
+gn_type': 'RSA2', 'seller_id': '2088831883438037'}
+---------------------------
+ound order_id 69 via transaction_id TXNAF8904130A38
+UCCESS: Order 69 updated to '待接单' via alipay_notify
+27.0.0.1 - - [20/Jul/2026 14:55:54] "POST /api/payments/alipay_notify HTTP/1.1"
+200 -
+23.102.16.243 - - [20/Jul/2026 14:55:54] "GET /api/messages/list HTTP/1.1" 200
+
+23.102.16.243 - - [20/Jul/2026 14:55:59] "GET /api/messages/list HTTP/1.1" 200
+
+23.102.16.243 - - [20/Jul/2026 14:56:04] "GET /api/messages/list HTTP/1.1" 200
+
+27.0.0.1 - - [20/Jul/2026 14:56:06] "GET /api/payments/pay_success?charset=utf-
+&out_trade_no=27A3_TXNAF8904130A38&method=alipay.trade.page.pay.return&total_am
+unt=0.01&sign=efWQcyaWfQly3TGhhg9IwALNrF0pn9AMEPexD1LhOuFkUURZsbtPYquGEUkf8hdir
+g5QkjRJHOG3aRlrC65yRMsYY3knXLP4ZnjB0RGTCVd3%2BvcI/PO5mj%2Bg8/GuWqzet/t%2BuQybTc
+vryIA0gPp2HptlJEULEdHEXr/aDOstibKOA8BZDXYGUAHzEu0zFoxLocH20Xferpqm20WBWUfI6g59o
+GqLfvP28aajfRf/JHigC2hCX9nINP0Vrno4rTqCZmJxkA%2Byx/3IbqE%2B21xCF%2BVBv/9ljHEeJR
+fjwh%2Bp23QriqPkkRqIHS2L8zQkjuamTsf7mbQ5teCytcGK7Q%3D%3D&trade_no=2026072022001
+71061404290099&auth_app_id=2021006145658713&version=1.0&app_id=2021006145658713
+sign_type=RSA2&seller_id=2088831883438037&timestamp=2026-07-20+14:56:02 HTTP/1.
+" 200 -
+23.102.16.243 - - [20/Jul/2026 14:56:09] "GET /api/messages/list HTTP/1.1" 200

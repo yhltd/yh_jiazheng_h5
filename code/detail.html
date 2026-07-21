@@ -437,7 +437,7 @@
                 const response = await fetch(`/api/logs?${params.toString()}`);
 
                 if (response.status === 401) {
-                    window.location.href = '/login.html';
+                    window.location.href = 'login.html';
                     return;
                 }
 

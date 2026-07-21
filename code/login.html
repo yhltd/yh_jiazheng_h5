@@ -14,7 +14,7 @@
             <div class="bg-blue-900 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
                 <i class="fas fa-lock text-white text-2xl"></i>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800">YH家政管家</h1>
+            <h1 class="text-2xl font-bold text-slate-800">小海洋管家</h1>
             <p class="text-slate-500 text-sm mt-2">请输入您的账号密码进入系统</p>
         </div>
         <form onsubmit="handleLogin(event)" class="space-y-6">
@@ -44,21 +44,42 @@
                 <input type="checkbox" id="remember_me" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
                 <label for="remember_me" class="ml-2 block text-sm text-slate-600 cursor-pointer">记住密码</label>
             </div>
+            <div class="text-center mt-4">
+                <span id="systemVersion" class="text-[10px] text-slate-400 font-mono">Version: Loading...</span>
+            </div>
             <button type="submit" class="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-2 rounded-lg transition-colors shadow-lg">
                 立即登录
             </button>
         </form>
+        <div class="text-center mt-4">
+            <a href="/register.html" class="text-sm text-blue-600 hover:text-blue-800 font-medium transition-colors" onclick="window.location.href='/register.html'">
+                没有账号？立即注册 <i class="fas fa-arrow-right ml-1 text-xs"></i>
+            </a>
+        </div>
+        <div class="mt-3">
+            <button type="button" onclick="window.location.href='customer_home.html'" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-600 font-medium py-2 rounded-lg transition-colors text-sm">
+                暂不登录，先看看
+            </button>
+        </div>
         <div id="msg" class="mt-4 text-center text-sm text-red-500 hidden"></div>
     </div>
 
     <script>
-        window.onload = () => {
+        window.onload = async () => {
             const savedUser = localStorage.getItem('remembered_username');
             const savedPass = localStorage.getItem('remembered_password');
             if (savedUser && savedPass) {
                 document.getElementById('username').value = savedUser;
                 document.getElementById('password').value = savedPass;
                 document.getElementById('remember_me').checked = true;
+            }
+
+            try {
+                const vRes = await fetch('/api/system/version');
+                const vData = await vRes.json();
+                document.getElementById('systemVersion').innerText = `Version: ${vData.version}`;
+            } catch (e) {
+                document.getElementById('systemVersion').innerText = 'Version: 1.0.03';
             }
         };
 

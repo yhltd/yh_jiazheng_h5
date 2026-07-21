@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>我的订单 - YH家政</title>
+    <title>我的订单 - 小海洋</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
@@ -67,10 +67,10 @@
     </div>
 
     <footer class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around py-3 text-slate-400">
-        <a href="staff_tasks.html" class="flex flex-col items-center hover:text-emerald-600 transition-colors">
-            <i class="fas fa-list-ul text-xl mb-1"></i><span class="text-xs">任务厅</span>
+        <a href="customer_home.html" class="flex flex-col items-center hover:text-emerald-600 transition-colors">
+            <i class="fas fa-home text-xl mb-1"></i><span class="text-xs">首页</span>
         </a>
-        <a href="order_execute.html" class="flex flex-col items-center hover:text-emerald-600 transition-colors">
+        <a href="javascript:void(0)" onclick="filterOrders('服务中')" class="flex flex-col items-center hover:text-emerald-600 transition-colors">
             <i class="fas fa-tools text-xl mb-1"></i><span class="text-xs">服务中</span>
         </a>
         <a href="order_detail.html" class="flex flex-col items-center text-emerald-600 font-bold">
@@ -79,10 +79,19 @@
         <a href="profile.html" class="flex flex-col items-center hover:text-emerald-600 transition-colors">
             <i class="fas fa-user text-xl mb-1"></i><span class="text-xs">我的</span>
         </a>
-    </footer>
+    </footer >
+
+    <!-- 图片预览模态框 -->
+    <div id="imagePreviewModal" class="hidden fixed inset-0 bg-black bg-opacity-90 z-[100] flex items-center justify-center p-4" onclick="closeImagePreview()">
+        <div class="relative max-w-4xl w-full flex justify-center">
+            <img id="previewImage" src="" class="max-w-full max-h-[90vh] rounded-lg shadow-2xl object-contain">
+            <button class="absolute top-0 right-0 m-4 text-white text-3xl">&times;</button>
+        </div>
+    </div>
 
     <script>
         let myOrders = [];
+
 
         async function init() {
             try {
@@ -101,12 +110,12 @@
             }
         }
 
-        function goToPayment(orderId, amount) {
-            // 由于详情页没有 txn_id，这里我们需要从后端获取或通过 API 获取支付单
-            // 为了简化模拟流程，我们直接跳转并让 payment.html 处理（或在支付页重新获取 txn_id）
-            // 但根据目前的 payment.html 设计，它需要 txn_id。
-            // 这里我们直接跳转，并在 payment.html 中通过 order_id 模拟生成一个 txn_id 或提示重新支付
-            window.location.href = `payment.html?order_id=${orderId}&amount=${amount}`;
+        function goToPayment(orderId, amount, txnId) {
+            if (!txnId) {
+                alert('订单支付信息异常，请联系客服');
+                return;
+            }
+            window.location.href = `payment.html?order_id=${orderId}&txn_id=${txnId}&amount=${amount}`;
         }
 
         function renderOrders(filter) {
@@ -122,19 +131,29 @@
                 <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
                     <div class="flex justify-between items-start mb-3">
                         <div>
-                            <span class="text-xs font-bold px-2 py-1 rounded ${getStatusClass(o.status)}">${o.status}</span>
+                            <span class="text-xs font-bold px-2 py-1 rounded ${getStatusClass(o.status)}">${getStatusText(o.status)}</span>
                             <h4 class="font-bold text-slate-800 mt-2">${o.service_name}</h4>
+                            <p class="text-[10px] text-slate-400 font-mono">单号: #${o.id}</p>
                         </div>
                         <span class="text-indigo-600 font-bold">￥${o.total_price}</span>
                     </div>
                     <div class="text-xs text-slate-500 space-y-1 mb-4">
                         <p><i class="far fa-clock mr-1"></i>预约时间: ${o.appointment_time}</p>
+                        <p><i class="fas fa-credit-card mr-1"></i>支付明细: ${o.payment_time ? `${o.payment_method === 'alipay' ? '支付宝' : (o.payment_method === 'wechat' ? '微信' : '在线支付')} | ${o.payment_time}` : '待支付'}</p>
                         <p><i class="fas fa-user-check mr-1"></i>${o.staff_name ? `服务员: ${o.staff_name}` : (o.customer_name ? `客户: ${o.customer_name}` : '匹配中...')}</p>
+                        ${o.photo_before || o.photo_after ? `
+                        <div class="pt-2">
+                            <span class="font-medium text-slate-600 block mb-2"><i class="fas fa-image mr-1"></i>服务照片:</span>
+                            <div class="flex gap-2 overflow-x-auto">
+                                ${o.photo_before ? `<img src="/uploads/${o.photo_before}" onclick="previewImage(this.src)" class="w-16 h-16 rounded-lg border overflow-hidden shrink-0 object-cover hover:opacity-80 transition-opacity cursor-pointer" onerror="this.onerror=null; this.src='/app/uploads/${o.photo_before}'; this.onerror=function(){this.src='/static/img/placeholder.jpg'}">` : ''}
+                                ${o.photo_after ? `<img src="/uploads/${o.photo_after}" onclick="previewImage(this.src)" class="w-16 h-16 rounded-lg border overflow-hidden shrink-0 object-cover hover:opacity-80 transition-opacity cursor-pointer" onerror="this.onerror=null; this.src='/app/uploads/${o.photo_after}'; this.onerror=function(){this.src='/static/img/placeholder.jpg'}">` : ''}
+                            </div>
+                        </div>` : ''}
                     </div>
-                    ${['待支付', '待接单', '服务中', '已完成'].includes(o.status) ? `
+                    ${['待支付', '待接单', '服务中', '已完成', '0', '1', '2'].includes(o.status) ? `
                         <div class="flex gap-2">
                             ${o.status === '待支付' ? `
-                                <button onclick="goToPayment(${o.id}, ${o.total_price})" class="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-md hover:bg-indigo-700 transition-all active:scale-95">
+                                <button onclick="goToPayment(${o.id}, ${o.total_price}, '${o.transaction_id}')" class="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-md hover:bg-indigo-700 transition-all active:scale-95">
                                     立即支付
                                 </button>
                             ` : ''}
@@ -178,6 +197,19 @@
             return 'bg-slate-100 text-slate-600';
         }
 
+        function getStatusText(status) {
+            const map = {
+                '0': '待接单',
+                '1': '服务中',
+                '2': '已完成',
+                '待支付': '待支付',
+                '待接单': '待接单',
+                '服务中': '服务中',
+                '已完成': '已完成'
+            };
+            return map[status] || status;
+        }
+
         function filterOrders(filter) {
             document.querySelectorAll('.filter-btn').forEach(btn => {
                 btn.classList.remove('active', 'bg-indigo-600', 'text-white');
@@ -190,7 +222,19 @@
             renderOrders(filter);
         }
 
+        function previewImage(src) {
+            const modal = document.getElementById('imagePreviewModal');
+            const img = document.getElementById('previewImage');
+            img.src = src;
+            modal.classList.remove('hidden');
+        }
+
+        function closeImagePreview() {
+            document.getElementById('imagePreviewModal').classList.add('hidden');
+        }
+
         // 评分逻辑
+
         document.querySelectorAll('#starRating i').forEach(star => {
             star.onclick = function() {
                 const val = this.dataset.value;

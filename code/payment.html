@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>模拟支付 - YH家政</title>
+    <title>模拟支付 - 小海洋</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
@@ -28,6 +28,17 @@
                 <span class="text-3xl font-bold text-slate-800" id="payAmount">￥0.00</span>
             </div>
 
+            <!-- 优惠券选择区 -->
+            <div class="space-y-3">
+                <label class="block text-sm font-medium text-slate-600">可用优惠券</label>
+                <select id="couponSelect" onchange="updateAmountDisplay()" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none transition-all">
+                    <option value="">无优惠券</option>
+                </select>
+                <div id="couponTip" class="text-[11px] text-indigo-500 font-medium hidden">
+                    <i class="fas fa-tag mr-1"></i> 已选优惠券，实付金额已更新
+                </div>
+            </div>
+
             <div class="space-y-3">
                 <label class="block text-sm font-medium text-slate-600">选择支付方式</label>
                 <div class="grid grid-cols-2 gap-3">
@@ -47,7 +58,7 @@
             </button>
 
             <p class="text-center text-[10px] text-slate-400">
-                点击支付即表示您同意 <a href="#" class="underline">YH家政服务协议</a>
+                点击支付即表示您同意 <a href="#" class="underline">小海洋服务协议</a>
             </p>
         </div>
     </div>
@@ -64,16 +75,71 @@
         const params = new URLSearchParams(window.location.search);
         const orderId = params.get('order_id');
         const transactionId = params.get('txn_id');
-        const amount = params.get('amount');
+        const originalAmount = params.get('amount');
+        let currentAmount = originalAmount;
 
         if (!orderId || !transactionId) {
             alert('非法请求，请重新预约');
             window.location.href = 'customer_home.html';
         }
 
-        document.getElementById('payAmount').innerText = `￥${amount}`;
+        document.getElementById('payAmount').innerText = `￥${originalAmount}`;
 
         let selectedMethod = 'wechat';
+        let availableCoupons = [];
+
+        // 初始化：加载可用优惠券
+        async function loadCoupons() {
+            try {
+                const res = await fetch('/api/my_coupons');
+                availableCoupons = await res.json();
+                const select = document.getElementById('couponSelect');
+
+                availableCoupons.forEach(coupon => {
+                    const opt = document.createElement('option');
+                    opt.value = coupon.user_coupon_id;
+                    opt.text = `${coupon.description} (抵扣 ${coupon.value}${coupon.type === 'percent' ? '%' : '元'})`;
+                    select.appendChild(opt);
+                });
+            } catch (e) {
+                console.error('加载优惠券失败:', e);
+            }
+        }
+
+        // 简单的金额预览更新 (前端模拟，最终以接口返回为准)
+        function updateAmountDisplay() {
+            const couponId = document.getElementById('couponSelect').value;
+            const tip = document.getElementById('couponTip');
+
+            if (!couponId) {
+                currentAmount = originalAmount;
+                document.getElementById('payAmount').innerText = `￥${originalAmount}`;
+                tip.classList.add('hidden');
+                return;
+            }
+
+            const coupon = availableCoupons.find(c => c.user_coupon_id == couponId);
+            if (coupon) {
+                let final = floatAmount(originalAmount);
+                if (final >= coupon.min_spend) {
+                    if (coupon.type === 'fixed') final = Math.max(0, final - coupon.value);
+                    else if (coupon.type === 'percent') final = final * (coupon.value / 100.0 > 1 ? coupon.value / 100.0 : coupon.value);
+
+
+                    currentAmount = final.toFixed(2);
+                    document.getElementById('payAmount').innerText = `￥${currentAmount}`;
+                    tip.classList.remove('hidden');
+                } else {
+                    alert(`订单金额不足，未达到该券 ${coupon.min_spend} 元的最低门槛`);
+                    document.getElementById('couponSelect').value = '';
+                    updateAmountDisplay();
+                }
+            }
+        }
+
+        function floatAmount(val) {
+            return parseFloat(val) || 0;
+        }
 
         function selectMethod(method) {
             selectedMethod = method;
@@ -90,10 +156,21 @@
             const btn = document.getElementById('payButton');
             const btnText = document.getElementById('payButtonText');
             const overlay = document.getElementById('loadingOverlay');
+            const couponId = document.getElementById('couponSelect').value;
+
+            // 零元单特判：如果实付金额为 0，直接模拟支付成功
+            if (parseFloat(currentAmount) === 0) {
+                btn.disabled = true;
+                btnText.innerText = '处理中...';
+                overlay.classList.remove('hidden');
+                simulatePaymentSuccess();
+                return;
+            }
 
             btn.disabled = true;
             btnText.innerText = '处理中...';
             overlay.classList.remove('hidden');
+
 
             function resetBtn() {
                 btn.disabled = false;
@@ -110,7 +187,8 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         transaction_id: transactionId,
-                        method: selectedMethod
+                        method: selectedMethod,
+                        coupon_id: couponId || null
                     }),
                     signal: controller.signal
                 });
@@ -120,10 +198,10 @@
 
                 if (result.status === 'success') {
                     if (selectedMethod === 'alipay') {
-                        // 真实环境：直接跳转至支付宝官方支付页
                         window.location.href = result.url;
                     } else if (selectedMethod === 'wechat') {
-                        // 真实环境：唤起微信支付控件
+                        // 微信支付目前为模拟模式，直接告知用户并跳转至模拟支付流程
+                        alert('微信支付功能维护中，暂不支持真实扣款，将为您进入模拟支付流程。');
                         if (typeof WeixinJSBridge === "undefined") {
                             document.addEventListener('WeixinJSBridgeReady', () => {
                                 callWechatPay(result.params);
@@ -163,7 +241,6 @@
                         if (res && res.err_msg == "get_brand_wxa_pay_request:ok") {
                             simulatePaymentSuccess();
                         } else {
-                            // 关键点：即使报错，只要是在非生产环境，我们也应该引导至模拟成功，而不是弹出错误
                             const isWechat = /MicroMessenger/i.test(navigator.userAgent);
                             if (!isWechat) {
                                 simulatePaymentSuccess();
@@ -181,7 +258,6 @@
         }
 
         async function simulatePaymentSuccess() {
-            // 模拟回调处理时间
             await new Promise(resolve => setTimeout(resolve, 2000));
             try {
                 const res = await fetch('/api/payments/confirm', {
@@ -203,6 +279,11 @@
                 document.getElementById('loadingOverlay').classList.add('hidden');
             }
         }
+
+        // 页面加载完成后初始化
+        window.onload = () => {
+            loadCoupons();
+        };
     </script>
 </body>
 </html>

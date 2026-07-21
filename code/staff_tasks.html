@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>任务大厅 - YH家政</title>
+    <title>任务大厅 - 小海洋</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
@@ -40,6 +40,31 @@
             </div>
         </div>
 
+        <!-- 订单查询 -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 mb-6">
+            <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center">
+                <i class="fas fa-search mr-2 text-emerald-600"></i>历史订单查询
+            </h3>
+            <div class="flex flex-col gap-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="date" id="queryStartDate" class="text-xs p-2 border rounded-lg outline-none focus:ring-2 focus:ring-emerald-500">
+                    <input type="date" id="queryEndDate" class="text-xs p-2 border rounded-lg outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <button onclick="queryOrders()" class="w-full py-2 bg-slate-100 text-slate-700 rounded-lg text-xs font-bold hover:bg-slate-200 transition-colors">
+                    查询并汇总
+                </button>
+            </div>
+            <div id="queryResult" class="hidden mt-4 border-t pt-3">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-xs text-slate-500">期间汇总金额:</span>
+                    <span class="text-lg font-bold text-emerald-600" id="queryTotalAmount">￥0.00</span>
+                </div>
+                <div id="queryOrderList" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    <!-- 查询结果列表 -->
+                </div>
+            </div>
+        </div>
+
         <!-- 任务列表 -->
         <div class="flex justify-between items-center mb-4">
             <h3 class="text-lg font-bold text-slate-700">待抢单任务</h3>
@@ -51,13 +76,15 @@
         </div>
     </div>
 
-    <!-- 底部导航 -->
     <footer class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around py-3 text-slate-400">
         <a href="staff_tasks.html" class="flex flex-col items-center text-emerald-600 font-bold">
             <i class="fas fa-list-ul text-xl mb-1"></i><span class="text-xs">任务厅</span>
         </a>
         <a href="order_execute.html" class="flex flex-col items-center hover:text-emerald-600 transition-colors">
             <i class="fas fa-tools text-xl mb-1"></i><span class="text-xs">服务中</span>
+        </a>
+        <a href="order_detail.html" class="flex flex-col items-center hover:text-emerald-600 transition-colors">
+            <i class="fas fa-calendar-check text-xl mb-1"></i><span class="text-xs">订单</span>
         </a>
         <a href="profile.html" class="flex flex-col items-center hover:text-emerald-600 transition-colors">
             <i class="fas fa-user text-xl mb-1"></i><span class="text-xs">我的</span>
@@ -113,6 +140,19 @@
             } catch (e) {
                 console.error('Init error:', e);
             }
+        }
+
+        function getStatusText(status) {
+            const map = {
+                '0': '待接单',
+                '1': '服务中',
+                '2': '已完成',
+                '待支付': '待支付',
+                '待接单': '待接单',
+                '服务中': '服务中',
+                '已完成': '已完成'
+            };
+            return map[status] || status;
         }
 
         // --- 聊天逻辑 ---
@@ -260,10 +300,11 @@
                 container.innerHTML = tasks.map(t => `
                     <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
                         <div class="flex justify-between items-start mb-3">
-                            <div class="bg-amber-100 text-amber-600 text-xs font-bold px-2 py-1 rounded">待抢单</div>
+                            <div class="bg-amber-100 text-amber-600 text-xs font-bold px-2 py-1 rounded">${getStatusText(t.status)}</div>
                             <span class="text-emerald-600 font-bold">预计收益 ￥${(t.total_price * 0.7).toFixed(2)}</span>
                         </div>
                         <h4 class="font-bold text-slate-800 text-lg">${t.service_name}</h4>
+                        <p class="text-xs text-slate-400 font-mono">单号: #${t.id}</p>
                         <div class="text-xs text-slate-500 space-y-2 mt-3">
                             <p><i class="fas fa-user mr-2"></i>客户: ${t.customer_name}</p>
                             <p><i class="far fa-clock mr-2"></i>预约时间: ${t.appointment_time}</p>
@@ -276,6 +317,48 @@
                 `).join('');
             } catch (e) {
                 container.innerHTML = '<div class="text-center py-10 text-red-400">加载失败，请重试</div>';
+            }
+        }
+
+        async function queryOrders() {
+            const startDate = document.getElementById('queryStartDate').value;
+            const endDate = document.getElementById('queryEndDate').value;
+            const resultDiv = document.getElementById('queryResult');
+            const listContainer = document.getElementById('queryOrderList');
+            const totalAmountSpan = document.getElementById('queryTotalAmount');
+
+            if (!startDate || !endDate) {
+                alert('请选择开始和结束日期');
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/staff/orders/query?start_date=${startDate}&end_date=${endDate}`);
+                const data = await res.json();
+
+                if (data.status === 'success') {
+                    resultDiv.classList.remove('hidden');
+                    totalAmountSpan.innerText = `￥${data.total_amount.toFixed(2)}`;
+
+                    if (data.orders.length === 0) {
+                        listContainer.innerHTML = '<div class="text-center py-4 text-slate-400 text-xs">该时段无完成订单</div>';
+                    } else {
+                        listContainer.innerHTML = data.orders.map(o => `
+                            <div class="flex justify-between items-center p-2 bg-slate-50 rounded-lg border border-slate-100">
+                                <div class="flex flex-col">
+                                    <span class="text-xs font-bold text-slate-700">${o.service_name}</span>
+                                    <span class="text-[10px] text-slate-400">${o.completed_at}</span>
+                                </div>
+                                <span class="text-xs font-mono text-slate-600">￥${parseFloat(o.total_price).toFixed(2)}</span>
+                            </div>
+                        `).join('');
+                    }
+                } else {
+                    alert(data.message || '查询失败');
+                }
+            } catch (e) {
+                console.error('Query error:', e);
+                alert('查询出错，请稍后重试');
             }
         }
 

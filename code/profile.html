@@ -13,7 +13,7 @@
             <h1 class="text-lg font-bold">
                 <i class="fas fa-user-circle mr-2"></i>个人中心
             </h1>
-            <button onclick="window.location.href='/'" class="text-sm bg-blue-800 hover:bg-blue-700 px-3 py-1 rounded border border-blue-700 transition-colors">
+            <button onclick="window.location.href='customer_home.html'" class="text-sm bg-blue-800 hover:bg-blue-700 px-3 py-1 rounded border border-blue-700 transition-colors">
                 <i class="fas fa-arrow-left mr-1"></i>返回首页
             </button>
         </div>
@@ -37,7 +37,7 @@
         </div>
 
         <!-- 快捷功能区 -->
-        <div id="quickActions" class="grid grid-cols-4 gap-4 mb-6">
+        <div id="quickActions" class="relative z-[100] grid grid-cols-4 gap-4 mb-6">
             <a href="customer_summary.html" class="flex flex-col items-center gap-2">
                 <div class="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-blue-600 border border-slate-100">
                     <i class="fas fa-wallet text-lg"></i>
@@ -50,17 +50,53 @@
                 </div>
                 <span class="text-xs text-slate-600 font-medium">我的订单</span>
             </a>
-            <div class="flex flex-col items-center gap-2 cursor-pointer">
-                <div class="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-blue-600 border border-slate-100">
-                    <i class="fas fa-ticket-alt text-lg"></i>
-                </div>
+            <button onclick="openCouponModal()" class="flex flex-col items-center gap-2 cursor-pointer bg-transparent border-none p-0 outline-none relative z-[110]" style="pointer-events: auto !important;">
+                <i class="fas fa-ticket-alt text-lg w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-blue-600 border border-slate-100"></i>
                 <span class="text-xs text-slate-600 font-medium">优惠券</span>
-            </div>
-            <div class="flex flex-col items-center gap-2 cursor-pointer">
+            </button>
+            <div onclick="window.location.href='customer_home.html#chat'" class="flex flex-col items-center gap-2 cursor-pointer">
                 <div class="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-blue-600 border border-slate-100">
                     <i class="fas fa-headset text-lg"></i>
                 </div>
                 <span class="text-xs text-slate-600 font-medium">在线客服</span>
+            </div>
+        </div>
+
+        </div>
+
+        <!-- 优惠券模态框 -->
+        <div id="couponModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div class="bg-white rounded-3xl w-full max-w-sm shadow-2xl overflow-hidden">
+                <div class="bg-blue-900 p-6 text-white flex justify-between items-center">
+                    <h3 class="text-lg font-bold">优惠券中心</h3>
+                    <button onclick="closeCouponModal()" class="text-blue-200 hover:text-white"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="p-6 space-y-6">
+                    <!-- 领取区域 -->
+                    <div class="bg-blue-50 p-4 rounded-2xl border border-blue-100 space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold text-blue-600 mb-2 uppercase">输入代码领取</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="couponCode" placeholder="输入优惠券代码" class="flex-1 px-4 py-2 rounded-xl border border-blue-200 outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                                <button onclick="claimCoupon()" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-all">领取</button>
+                            </div>
+                        </div>
+                        <div class="pt-2 border-t border-blue-200">
+                            <label class="block text-xs font-bold text-blue-600 mb-2 uppercase">优惠券大厅</label>
+                            <div id="availableCouponsList" class="space-y-2 max-h-40 overflow-y-auto pr-1">
+                                <!-- 可领取券项由 JS 生成 -->
+                                <div class="text-center py-2 text-slate-400 text-[11px]">加载中...</div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- 券列表 -->
+                    <div class="space-y-4">
+                        <label class="block text-xs font-bold text-slate-400 mb-3 uppercase">我的可用券</label>
+                        <div id="couponList" class="space-y-3 max-h-60 overflow-y-auto pr-1">
+                            <!-- 券项由 JS 生成 -->
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -87,27 +123,42 @@
             </div>
         </div>
 
-        <!-- 修改密码卡片 -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <div class="bg-slate-50 px-6 py-3 border-b border-slate-200">
-                <h2 class="text-sm font-bold text-slate-700">安全设置</h2>
+        <!-- 安全设置 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
+            <div onclick="toggleSecuritySettings()" class="bg-slate-50 px-6 py-3 border-b border-slate-200 flex justify-between items-center cursor-pointer hover:bg-slate-100 transition-colors">
+                <h2 class="text-sm font-bold text-slate-700 flex items-center">
+                    <i class="fas fa-shield-alt mr-2 text-slate-400 text-xs"></i>安全设置
+                </h2>
+                <i id="securityChevron" class="fas fa-chevron-down text-slate-400 text-xs transition-transform duration-300"></i>
             </div>
-            <div class="p-6">
+            <div id="securityContent" class="hidden p-6 transition-all duration-300">
+                <p class="text-xs text-slate-500 mb-4">定期更新密码以保证您的账户安全</p>
                 <form id="pwdForm" class="space-y-4">
-                    <div class="relative">
-                        <i class="fas fa-lock absolute left-3 top-3 text-slate-400 text-xs"></i>
-                        <input type="password" id="oldPassword" class="w-full border rounded-xl pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none border-slate-200" placeholder="当前密码">
+                    <div class="space-y-3">
+                        <div class="relative">
+                            <label class="text-[10px] font-bold text-slate-400 absolute left-3 top-1 uppercase">当前密码</label>
+                            <div class="relative mt-4">
+                                <i class="fas fa-lock absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                                <input type="password" id="oldPassword" class="w-full border rounded-xl pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none border-slate-200" placeholder="请输入当前密码">
+                            </div>
+                        </div>
+                        <div class="relative">
+                            <label class="text-[10px] font-bold text-slate-400 absolute left-3 top-1 uppercase">新密码</label>
+                            <div class="relative mt-4">
+                                <i class="fas fa-key absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                                <input type="password" id="newPassword" class="w-full border rounded-xl pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none border-slate-200" placeholder="请输入新密码">
+                            </div>
+                        </div>
+                        <div class="relative">
+                            <label class="text-[10px] font-bold text-slate-400 absolute left-3 top-1 uppercase">确认新密码</label>
+                            <div class="relative mt-4">
+                                <i class="fas fa-check-circle absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                                <input type="password" id="confirmPassword" class="w-full border rounded-xl pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none border-slate-200" placeholder="请再次输入新密码">
+                            </div>
+                        </div>
                     </div>
-                    <div class="relative">
-                        <i class="fas fa-key absolute left-3 top-3 text-slate-400 text-xs"></i>
-                        <input type="password" id="newPassword" class="w-full border rounded-xl pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none border-slate-200" placeholder="新密码">
-                    </div>
-                    <div class="relative">
-                        <i class="fas fa-check-circle absolute left-3 top-3 text-slate-400 text-xs"></i>
-                        <input type="password" id="confirmPassword" class="w-full border rounded-xl pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none border-slate-200" placeholder="确认新密码">
-                    </div>
-                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl text-sm font-bold transition-all shadow-md">
-                        更新密码
+                    <button type="submit" class="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl text-sm font-bold transition-all shadow-md active:scale-[0.98]">
+                        更新账户密码
                     </button>
                 </form>
             </div>
@@ -121,6 +172,18 @@
     </footer>
 
     <script>
+        // 将核心函数定义在最顶层，确保第一时间加载
+        window.openCouponModal = function() {
+            const modal = document.getElementById('couponModal');
+            if (modal) {
+                modal.style.zIndex = '9999';
+                modal.classList.remove('hidden');
+                if (typeof loadMyCoupons === 'function') {
+                    loadMyCoupons();
+                }
+            }
+        }
+
         async function loadProfile() {
             try {
                 const res = await fetch('/api/profile');
@@ -261,7 +324,144 @@
             }
         };
 
-        window.addEventListener('DOMContentLoaded', loadProfile);
+        window.addEventListener('DOMContentLoaded', () => {
+            loadProfile();
+            setupQuickActions();
+        });
+
+        function setupQuickActions() {
+            const container = document.getElementById('quickActions');
+            if (!container) return;
+
+            container.addEventListener('click', (e) => {
+                const actionBtn = e.target.closest('[data-action="open-coupon"]');
+                if (actionBtn) {
+                    window.openCouponModal();
+                }
+            });
+        }
+
+
+        // 将优惠券相关函数挂载到 window 全局对象，确保动态 DOM 也能调用
+        window.openCouponModal = function() {
+            console.log('Opening coupon modal...');
+            const modal = document.getElementById('couponModal');
+            if (modal) {
+                modal.style.zIndex = '9999';
+                modal.classList.remove('hidden');
+                loadMyCoupons();
+                loadAvailableCoupons();
+            } else {
+                console.error('Coupon modal element not found');
+            }
+        }
+
+        window.closeCouponModal = function() {
+            document.getElementById('couponModal').classList.add('hidden');
+        }
+
+        window.toggleSecuritySettings = function() {
+            const content = document.getElementById('securityContent');
+            const chevron = document.getElementById('securityChevron');
+            const isHidden = content.classList.toggle('hidden');
+
+            if (isHidden) {
+                chevron.style.transform = 'rotate(0deg)';
+            } else {
+                chevron.style.transform = 'rotate(180deg)';
+            }
+        }
+
+        async function loadMyCoupons() {
+            const list = document.getElementById('couponList');
+            list.innerHTML = '<div class="text-center py-4 text-slate-400 text-sm">加载中...</div>';
+            try {
+                const res = await fetch('/api/my_coupons');
+                const coupons = await res.json();
+                if (coupons.length === 0) {
+                    list.innerHTML = '<div class="text-center py-4 text-slate-400 text-sm">暂无可用优惠券</div>';
+                    return;
+                }
+                list.innerHTML = coupons.map(c => `
+                    <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs">
+                                <i class="fas fa-tag"></i>
+                            </div>
+                            <div>
+                                <div class="text-sm font-bold text-slate-800">${c.description}</div>
+                                <div class="text-[10px] text-slate-500">有效期至: ${c.expiry_date || '长期'}</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-sm font-bold text-blue-600">${c.type === 'fixed' ? '减 ￥'+c.value : '打 '+ (c.value*100).toFixed(0)+'%折'}</div>
+                            <div class="text-[10px] text-slate-400">满￥${c.min_spend}可用</div>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                list.innerHTML = '<div class="text-center py-4 text-red-400 text-sm">加载失败</div>';
+            }
+        }
+
+        async function loadAvailableCoupons() {
+            const container = document.getElementById('availableCouponsList');
+            try {
+                const res = await fetch('/api/coupons/available');
+                const coupons = await res.json();
+                if (coupons.length === 0) {
+                    container.innerHTML = '<div class="text-center py-2 text-slate-400 text-[11px]">暂无可领取优惠券</div>';
+                    return;
+                }
+                container.innerHTML = coupons.map(c => `
+                    <div class="flex items-center justify-between p-2 bg-white rounded-lg border border-blue-100 shadow-sm">
+                        <div class="flex flex-col">
+                            <span class="text-xs font-bold text-slate-700">${c.description}</span>
+                            <span class="text-[10px] text-blue-500">${c.type === 'fixed' ? '减 ￥'+c.value : '打 '+ (c.value*100).toFixed(0)+'%折'} (满￥${c.min_spend}可用)</span>
+                        </div>
+                        <button onclick="claimCouponByCode('${c.code}')" class="px-2 py-1 bg-blue-600 text-white rounded-lg text-[10px] font-bold hover:bg-blue-700 transition-all">领取</button>
+                    </div>
+                `).join('');
+            } catch (e) {
+                container.innerHTML = '<div class="text-center py-2 text-red-400 text-[11px]">加载失败</div>';
+            }
+        }
+
+        async function claimCoupon() {
+            const codeInput = document.getElementById('couponCode');
+            const code = codeInput.value.trim();
+            if (!code) {
+                alert('请输入优惠券代码');
+                return;
+            }
+            await executeClaim(code);
+        }
+
+        async function claimCouponByCode(code) {
+            await executeClaim(code);
+        }
+
+        async function executeClaim(code) {
+            try {
+                const res = await fetch('/api/coupons/claim', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code })
+                });
+                const result = await res.json();
+                if (res.ok) {
+                    alert(result.message);
+                    document.getElementById('couponCode').value = '';
+                    loadMyCoupons();
+                    loadAvailableCoupons();
+                } else {
+                    alert(result.message || '领取失败');
+                }
+            } catch (e) {
+                alert('网络错误，请稍后再试');
+            }
+        }
+
     </script>
 </body>
 </html>
