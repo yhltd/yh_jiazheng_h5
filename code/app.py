@@ -829,11 +829,14 @@ def api_create_pay_link():
 
         transaction_id = data.get('transaction_id')
         method = data.get('method') # 'alipay' or 'wechat'
-
         if not transaction_id or not method:
             return jsonify({"status": "error", "message": "缺少必要参数: transaction_id 或 method"}), 400
 
         conn = get_db_connection()
+        # 更新支付方式，防止默认显示为 mock
+        conn.execute('UPDATE Payments SET payment_method = ? WHERE transaction_id = ?', (method, transaction_id))
+        conn.commit()
+
         payment = conn.execute('''
             SELECT p.*, o.total_price, o.id as order_id, o.status as order_status
             FROM Payments p
@@ -876,6 +879,12 @@ def api_create_pay_link():
                     conn.execute('UPDATE Payments SET amount = ?, coupon_id = ? WHERE transaction_id = ?',
                                  (final_amount, coupon_id, transaction_id))
                     conn.commit()
+                    # 写入日志以便跟踪
+                    try:
+                        with open(os.path.join(BASE_DIR, '..', 'xinxi.txt'), 'a', encoding='utf-8') as f:
+                            f.write(f"[{datetime.now()}] Payment Update: Txn {transaction_id} bound to Coupon {coupon_id}, Final Amount: {final_amount}\n")
+                    except:
+                        pass
                 else:
                     conn.close()
                     return jsonify({"status": "error", "message": f"订单金额不足，未达到该券 {user_coupon['min_spend']} 元的最低使用门槛"}), 400
@@ -985,7 +994,7 @@ def alipay_notify():
 
         if order_id:
             # 执行强制更新
-            conn.execute('UPDATE Payments SET status = \'completed\', created_at = ? WHERE order_id = ? OR transaction_id = ?',
+            conn.execute('UPDATE Payments SET status = \'completed\', payment_method = \'alipay\', created_at = ? WHERE order_id = ? OR transaction_id = ?',
                          (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), order_id, out_trade_no))
             conn.execute('UPDATE Orders SET status = \'待接单\' WHERE id = ?', (order_id,))
             conn.commit()
@@ -1041,7 +1050,7 @@ def wechat_notify():
         conn = get_db_connection()
         # 假设 data 包含 order_id
         order_id = data.get('order_id')
-        conn.execute('UPDATE Payments SET status = \'completed\' WHERE order_id = ?', (order_id,))
+        conn.execute('UPDATE Payments SET status = \'completed\', payment_method = \'wechat\' WHERE order_id = ?', (order_id,))
         conn.execute('UPDATE Orders SET status = \'待接单\' WHERE id = ?', (order_id,))
         conn.commit()
         conn.close()
@@ -1128,6 +1137,9 @@ def api_payment_confirm():
     """模拟支付回调接口"""
     data = request.json
     transaction_id = data.get('transaction_id')
+    coupon_id = data.get('coupon_id') # 接收优惠券 ID
+    method = data.get('method', 'alipay') # 接收支付方式，默认为支付宝
+
 
     conn = get_db_connection()
     payment = conn.execute('SELECT * FROM Payments WHERE transaction_id = ?', (transaction_id,)).fetchone()
@@ -1139,8 +1151,18 @@ def api_payment_confirm():
     try:
         conn = get_db_connection()
         # 1. 更新支付状态
-        conn.execute('UPDATE Payments SET status = \'completed\', created_at = ?, updated_at = ? WHERE transaction_id = ?',
-                     (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), datetime.now().strftime('%Y-%m-%d %H:%M:%S'), transaction_id))
+        # 如果确认支付时传了 coupon_id，则同步更新到 Payments 表
+        update_payment_query = 'UPDATE Payments SET status = \'completed\', payment_method = ?, created_at = ?, updated_at = ?'
+        payment_params = [method, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), datetime.now().strftime('%Y-%m-%d %H:%M:%S')]
+
+        if coupon_id:
+            update_payment_query += ', coupon_id = ?'
+            payment_params.append(coupon_id)
+
+        update_payment_query += ' WHERE transaction_id = ?'
+        payment_params.append(transaction_id)
+
+        conn.execute(update_payment_query, tuple(payment_params))
 
         # 2. 更新订单状态为 '待接单'
         payment = conn.execute('SELECT order_id, coupon_id FROM Payments WHERE transaction_id = ?', (transaction_id,)).fetchone()
@@ -1772,6 +1794,9 @@ def api_admin_orders_export_excel():
         if df.empty:
             return jsonify({"status": "error", "message": "筛选条件下无数据可导出"}), 404
 
+        # 关键修复：处理 NULL 值，防止 pandas 在导出 Excel 时崩溃
+        df = df.fillna('')
+
         # 重命名列名以适应 Excel
         column_mapping = {
             'status': '订单状态',
@@ -1786,7 +1811,9 @@ def api_admin_orders_export_excel():
             'created_at': '创建时间',
             'payment_time': '支付时间'
         }
-        df = df.rename(columns=column_mapping)[list(column_mapping.keys())]
+        # 修复：只选择 DataFrame 中实际存在的列进行重命名和筛选
+        existing_cols = [col for col in column_mapping.keys() if col in df.columns]
+        df = df[existing_cols].rename(columns=column_mapping)
 
         output = io.BytesIO()
         with pd.ExcelWriter(output, engine='openpyxl') as writer:

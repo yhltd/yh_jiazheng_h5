@@ -293,6 +293,7 @@
                                 <th class="px-4 py-2 font-medium">预约时间</th>
                                 <th class="px-4 py-2 font-medium">订单金额</th>
                                 <th class="px-4 py-2 font-medium">实付金额</th>
+                                <th class="px-4 py-2 font-medium">支付方式</th>
                                 <th class="px-4 py-2 font-medium">优惠券</th>
                                 <th class="px-4 py-2 font-medium">状态</th>
                                 <th class="px-4 py-2 font-medium">接单员</th>
@@ -1674,6 +1675,12 @@
                         <td class="px-4 py-3 text-xs">${o.appointment_time}</td>
                         <td class="px-4 py-3 font-mono text-xs">￥${o.total_price}</td>
                         <td class="px-4 py-3 font-mono text-xs text-indigo-600 font-bold">￥${o.actual_amount || o.total_price}</td>
+                        <td class="px-4 py-3 text-xs">
+                            ${o.payment_method === 'alipay' ? '<span class="text-blue-600 font-medium"><i class="fab fa-alipay mr-1"></i>支付宝</span>' :
+                              o.payment_method === 'wechat' ? '<span class="text-green-600 font-medium"><i class="fab fa-weixin mr-1"></i>微信支付</span>' :
+                              o.payment_method === 'mock' ? '<span class="text-slate-400">模拟支付</span>' :
+                              o.payment_method || '--'}
+                        </td>
                         <td class="px-4 py-3 text-xs">${o.coupon_code || '--'}</td>
                         <td class="px-4 py-3">
                             <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${

@@ -1,13 +1,77 @@
- * Debugger PIN: 134-097-170
-223.102.17.15 - - [25/Jul/2026 14:51:13] "GET / HTTP/1.1" 304 -
-223.102.17.15 - - [25/Jul/2026 14:51:13] "GET /api/profile HTTP/1.1" 200 -
-223.102.17.15 - - [25/Jul/2026 14:51:13] "GET /api/services HTTP/1.1" 200 -
-223.102.17.15 - - [25/Jul/2026 14:51:16] "GET /favicon.ico HTTP/1.1" 304 -
-223.102.17.15 - - [25/Jul/2026 14:51:22] "GET / HTTP/1.1" 304 -
-223.102.17.15 - - [25/Jul/2026 14:51:22] "GET /api/profile HTTP/1.1" 200 -
-223.102.17.15 - - [25/Jul/2026 14:51:22] "GET /favicon.ico HTTP/1.1" 304 -
-223.102.17.15 - - [25/Jul/2026 14:51:22] "GET /api/services HTTP/1.1" 200 -
-223.102.17.15 - - [25/Jul/2026 14:51:25] "GET /api/profile HTTP/1.1" 200 -
-223.102.17.15 - - [25/Jul/2026 14:51:26] "POST /api/orders/create HTTP/1.1" 201  223.102.17.15 - - [25/Jul/2026 14:51:26] "GET /payment.html?order_id=73&txn_id=TXN531EE3976A03&amount=0.01 HTTP/1.1" 200 -
-223.102.17.15 - - [25/Jul/2026 14:51:27] "GET /api/my_coupons HTTP/1.1" 200 -223.102.17.15 - - [25/Jul/2026 14:51:27] "GET /favicon.ico HTTP/1.1" 304 -
-223.102.17.15 - - [25/Jul/2026 14:51:28] "POST /api/payments/create_pay_link HTTP/1.1" 200 -
+.1 - - [01/Aug/2026 21:08:23] "GET /api/profile HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:24] "GET /api/my_coupons HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:24] "GET /api/coupons/available HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:24] "GET /api/messages/list HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:27] "POST /api/coupons/claim HTTP/1.1" 201 -
+127.0.0.1 - - [01/Aug/2026 21:08:28] "GET /api/coupons/available HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:28] "GET /api/my_coupons HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:29] "GET /favicon.ico HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:29] "GET /api/messages/list HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:31] "GET /customer_home.html HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:31] "GET /api/system/provinces HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:31] "GET /favicon.ico HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:31] "GET /api/system/cities?province=北京 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:31] "GET /api/system/districts?province=北京&city=北京 HTTP/1.1" 200 -
+[DEBUG] api_profile - session user_id: 11
+[DEBUG] api_profile - User found: <sqlite3.Row object at 0x000001F2611B5C60>
+127.0.0.1 - - [01/Aug/2026 21:08:31] "GET /api/profile HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:31] "GET /api/orders/last_order HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:31] "GET /api/services HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:34] "GET /api/messages/list HTTP/1.1" 200 -
+[DEBUG] api_profile - session user_id: 11
+[DEBUG] api_profile - User found: <sqlite3.Row object at 0x000001F2611B6EF0>
+127.0.0.1 - - [01/Aug/2026 21:08:36] "GET /api/profile HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:36] "GET /order_detail.html HTTP/1.1" 200 -
+[DEBUG] api_profile - session user_id: 11
+[DEBUG] api_profile - User found: <sqlite3.Row object at 0x000001F2611B51E0>
+127.0.0.1 - - [01/Aug/2026 21:08:37] "GET /api/profile HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:37] "GET /favicon.ico HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:37] "GET /api/my_orders HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:37] "GET /uploads/order_112_before_20260801210104.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:37] "GET /uploads/order_112_after_20260801210108.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:37] "GET /uploads/order_111_before_20260801205453.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:37] "GET /uploads/order_111_after_20260801205457.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:37] "GET /uploads/order_110_before_20260801182537.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:37] "GET /uploads/order_110_after_20260801182546.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:38] "GET /payment.html?order_id=113&txn_id=TXNBB5AECA9DB03&amount=200 HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:38] "GET /favicon.ico HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:38] "GET /api/my_coupons HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:39] "GET /api/messages/list HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:44] "GET /api/messages/list HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:46] "POST /api/payments/confirm HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:47] "GET /order_detail.html HTTP/1.1" 304 -
+[DEBUG] api_profile - session user_id: 11
+[DEBUG] api_profile - User found: <sqlite3.Row object at 0x000001F26134C730>
+127.0.0.1 - - [01/Aug/2026 21:08:47] "GET /api/profile HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:47] "GET /favicon.ico HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:47] "GET /api/my_orders HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:47] "GET /uploads/order_112_before_20260801210104.jpg HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:47] "GET /uploads/order_112_after_20260801210108.jpg HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:47] "GET /uploads/order_111_before_20260801205453.jpg HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:47] "GET /uploads/order_111_after_20260801205457.jpg HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:47] "GET /uploads/order_110_before_20260801182537.jpg HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:47] "GET /uploads/order_110_after_20260801182546.jpg HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:49] "GET /api/messages/list HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:49] "GET /admin.html HTTP/1.1" 304 -
+[DEBUG] api_profile - session user_id: 9
+[DEBUG] api_profile - User found: <sqlite3.Row object at 0x000001F261320550>
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /api/profile HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /api/admin/staff?t=1785589730508 HTTP/1.1" 200 -
+DEBUG: API Admin Orders - Params: [20, 0], Found: 4
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /api/admin/customers?t=1785589730508 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /api/admin/dispatch_orders?t=1785589730509 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /api/admin/coupons?t=1785589730511 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /api/admin/all_orders?t=1785589730510&start_date=&end_date=&order_id=&customer_name=&service_name=&staff_name=&status=&min_amount=&max_amount=&page=1&page_size=20 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /api/messages/list HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /api/admin/services?t=1785589730512 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /api/admin/config?t=1785589730513 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /api/admin/demand_analysis?t=1785589730514 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /favicon.ico HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /api/admin/config?t=1785589730513 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /api/messages/list?t=1785589730514 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /uploads/order_112_after_20260801210108.jpg HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /uploads/order_110_after_20260801182546.jpg HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /uploads/order_112_before_20260801210104.jpg HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /uploads/order_111_after_20260801205457.jpg HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /uploads/order_111_before_20260801205453.jpg HTTP/1.1" 304 -
+127.0.0.1 - - [01/Aug/2026 21:08:50] "GET /uploads/order_110_before_20260801182537.jpg HTTP/1.1" 304 -

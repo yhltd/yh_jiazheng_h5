@@ -263,7 +263,8 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         transaction_id: transactionId,
-                        method: selectedMethod
+                        method: selectedMethod,
+                        coupon_id: document.getElementById('couponSelect').value || null
                     })
                 });
                 const result = await res.json();
