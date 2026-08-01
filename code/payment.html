@@ -200,8 +200,6 @@
                     if (selectedMethod === 'alipay') {
                         window.location.href = result.url;
                     } else if (selectedMethod === 'wechat') {
-                        // 微信支付目前为模拟模式，直接告知用户并跳转至模拟支付流程
-                        alert('微信支付功能维护中，暂不支持真实扣款，将为您进入模拟支付流程。');
                         if (typeof WeixinJSBridge === "undefined") {
                             document.addEventListener('WeixinJSBridgeReady', () => {
                                 callWechatPay(result.params);

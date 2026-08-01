@@ -19,6 +19,23 @@
     </nav>
 
     <div class="max-w-6xl mx-auto p-4 mt-6 space-y-6">
+        <!-- 筛选区域 -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap gap-4 items-end justify-between">
+            <div class="flex flex-wrap gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 mb-1">开始日期</label>
+                    <input type="date" id="startDate" class="text-sm border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 border-slate-200">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 mb-1">结束日期</label>
+                    <input type="date" id="endDate" class="text-sm border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 border-slate-200">
+                </div>
+            </div>
+            <button onclick="init()" class="bg-indigo-600 text-white px-6 py-2 rounded-lg text-sm font-bold hover:bg-indigo-700 transition-colors shadow-sm">
+                <i class="fas fa-sync-alt mr-2"></i>更新数据
+            </button>
+        </div>
+
         <!-- 核心指标卡片 -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
@@ -79,21 +96,25 @@
 
     <script>
         async function init() {
+            const start = document.getElementById('startDate').value;
+            const end = document.getElementById('endDate').value;
             try {
-                const res = await fetch('/api/admin/stats');
+                const res = await fetch(`/api/admin/stats?start_date=${start}&end_date=${end}`);
                 const data = await res.json();
 
                 document.getElementById('statTotalRevenue').innerText = `￥${data.total_revenue.toFixed(2)}`;
                 document.getElementById('statTotalOrders').innerText = data.total_orders;
-                document.getElementById('statTotalCommission').innerText = `￥${(data.total_revenue * 0.7).toFixed(2)}`;
+                document.getElementById('statTotalCommission').innerText = `￥${data.total_commission.toFixed(2)}`;
 
                 loadDemandAnalysis();
             } catch (e) { console.error('Stats load error:', e); }
         }
 
         async function loadDemandAnalysis() {
+            const start = document.getElementById('startDate').value;
+            const end = document.getElementById('endDate').value;
             try {
-                const res = await fetch('/api/admin/demand_analysis');
+                const res = await fetch(`/api/admin/demand_analysis?start_date=${start}&end_date=${end}`);
                 const data = await res.json();
                 const table = document.getElementById('demandTable');
 
@@ -113,7 +134,15 @@
             } catch (e) { console.error('Demand load error:', e); }
         }
 
-        init();
+        // 页面加载时初始化日期并运行
+        window.onload = () => {
+            const now = new Date();
+            const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+            const lastDay = new Date().toISOString().split('T')[0];
+            document.getElementById('startDate').value = firstDay;
+            document.getElementById('endDate').value = lastDay;
+            init();
+        };
     </script>
 </body>
 </html>

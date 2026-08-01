@@ -4,7 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>管理后台 - 小海洋</title>
+    <style>
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        .animate-blink {
+            animation: blink 1s linear infinite;
+        }
+    </style>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
 <body class="bg-slate-100 min-h-screen pb-20">
@@ -37,6 +47,7 @@
                     </div>
                     <div class="flex gap-2 overflow-x-auto pb-2 md:pb-0 scrollbar-hide">
                         <button onclick="switchTab('staff')" id="tab-staff" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-indigo-600 text-indigo-600 bg-indigo-50 whitespace-nowrap transition-all shadow-sm">人员管理</button>
+                        <button onclick="switchTab('analysis')" id="tab-analysis" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 hover:bg-white whitespace-nowrap transition-all">分析看板</button>
                         <button onclick="switchTab('customers')" id="tab-customers" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 hover:bg-white whitespace-nowrap transition-all">客户管理</button>
                         <button onclick="switchTab('dispatch')" id="tab-dispatch" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 hover:bg-white whitespace-nowrap transition-all">订单调度</button>
                         <button onclick="switchTab('all_orders')" id="tab-all_orders" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 hover:bg-white whitespace-nowrap transition-all">所有订单</button>
@@ -67,6 +78,28 @@
                         <button onclick="switchTab('config')" id="tab-config" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:bg-white whitespace-nowrap transition-all">系统设置</button>
                         <button onclick="switchTab('backup')" id="tab-backup" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:bg-white whitespace-nowrap transition-all">数据备份</button>
                         <button onclick="switchTab('messages')" id="tab-messages" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:bg-white whitespace-nowrap transition-all">客户咨询</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 分析看板 -->
+        <div id="panel-analysis" class="tab-panel hidden space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-chart-pie mr-2 text-indigo-600"></i>服务需求热度分析</h2>
+                    <button onclick="loadAnalysisChart()" class="bg-slate-200 text-slate-600 px-3 py-1 rounded text-sm hover:bg-slate-300 transition-colors flex items-center gap-1">
+                        <i class="fas fa-sync-alt"></i> 刷新数据
+                    </button>
+                </div>
+                <div class="p-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+                        <div class="relative h-[300px] w-full">
+                            <canvas id="demandChart"></canvas>
+                        </div>
+                        <div id="analysisLegend" class="space-y-2 max-h-[300px] overflow-y-auto px-4">
+                            <!-- 详细图例由 JS 动态生成 -->
+                        </div>
                     </div>
                 </div>
             </div>
@@ -850,6 +883,7 @@
                 loadConfig();
                 loadPaymentConfig();
                 loadMessageList();
+                loadAnalysisChart();
             } catch (e) { console.error('Init error:', e); }
         }
 
@@ -1172,6 +1206,81 @@
             } catch (e) { console.error('Load payment config error:', e); }
         }
 
+        async function loadAnalysisChart() {
+            try {
+                const res = await fetch('/api/admin/demand_analysis?t=' + Date.now());
+                const data = await res.json();
+
+                if (!data || data.length === 0) {
+                    document.getElementById('analysisLegend').innerHTML = '<div class="text-center text-slate-400 py-10">暂无分析数据</div>';
+                    return;
+                }
+
+                const labels = data.map(item => item.name);
+                const counts = data.map(item => item.order_count);
+                const revenues = data.map(item => item.revenue);
+
+                const ctx = document.getElementById('demandChart').getContext('2d');
+
+                // 销毁旧图表防止重叠
+                if (window.myDemandChart) {
+                    window.myDemandChart.destroy();
+                }
+
+                window.myDemandChart = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: '订单量',
+                            data: counts,
+                            backgroundColor: [
+                                '#6366f1', '#10b981', '#f59e0b', '#ef4444',
+                                '#8b5cf6', '#ec4899', '#06b6d4', '#f97316'
+                            ],
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const index = context.dataIndex;
+                                        const item = data[index];
+                                        return ` 订单数: ${item.order_count} | 营收: ￥${item.revenue || 0}`;
+                                    }
+                                }
+                            }
+                        },
+                        cutout: '60%'
+                    }
+                });
+
+                // 生成详细图例
+                document.getElementById('analysisLegend').innerHTML = data.map((item, index) => `
+                    <div class="flex items-center justify-between p-2 hover:bg-slate-50 rounded-lg transition-colors border-b border-slate-100 last:border-0">
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 rounded-full" style="background-color: ${window.myDemandChart.data.datasets[0].backgroundColor[index % 8]}"></div>
+                            <span class="text-xs font-medium text-slate-700">${item.name}</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="text-[10px] text-slate-400">${item.category}</span>
+                            <span class="text-xs font-bold text-indigo-600">${item.order_count}单</span>
+                        </div>
+                    </div>
+                `).join('');
+
+            } catch (e) {
+                console.error('Load analysis chart error:', e);
+                document.getElementById('analysisLegend').innerHTML = '<div class="text-center text-red-400 py-10">数据加载失败</div>';
+            }
+        }
+
         document.getElementById('configForm').onsubmit = async function(e) {
             e.preventDefault();
             const configData = {};
@@ -1440,21 +1549,38 @@
                 const res = await fetch('/api/admin/dispatch_orders?t=' + Date.now());
                 const data = await res.json();
                 const table = document.getElementById('dispatchTable');
-                table.innerHTML = data.map(o => `
-                    <tr class="hover:bg-slate-50">
-                        <td class="px-4 py-3 text-center"><input type="checkbox" class="order-checkbox" value="${o.id}"></td>
-                        <td class="px-4 py-3 font-mono text-xs">#${o.id}</td>
-                        <td class="px-4 py-3 font-medium">${o.service_name}</td>
-                        <td class="px-4 py-3 text-xs">${o.appointment_time}</td>
-                        <td class="px-4 py-3">
-                            <span class="${o.status === '待接单' ? 'bg-amber-100 text-amber-600' : 'bg-blue-100 text-blue-600'} text-[10px] px-2 py-0.5 rounded-full font-bold">${o.status}</span>
-                        </td>
-                        <td class="px-4 py-3 text-sm font-medium text-slate-700">${o.staff_name || '--'}</td>
-                        <td class="px-4 py-3 text-center">
-                            ${o.status === '待接单' ? `<button onclick="assignOrder(${o.id})" class="bg-indigo-100 text-indigo-600 px-2 py-1 rounded text-xs font-bold hover:bg-indigo-200">指派</button>` : `<button onclick="assignOrder(${o.id})" class="bg-amber-100 text-amber-600 px-2 py-1 rounded text-xs font-bold hover:bg-amber-200">改派</button>`}
-                        </td>
-                    </tr>
-                `).join('') || '<tr><td colspan="7" class="p-4 text-center text-slate-400">暂无待调度订单</td></tr>';
+                const now = new Date();
+
+                table.innerHTML = data.map(o => {
+                    // 超时预警逻辑：状态为“待接单”且创建时间超过30分钟
+                    let rowClass = "hover:bg-slate-50";
+                    let warningTag = "";
+
+                    if (o.status === '待接单' && o.created_at) {
+                        const createdAt = new Date(o.created_at);
+                        const diffMinutes = (now - createdAt) / (1000 * 60);
+                        if (diffMinutes > 30) {
+                            rowClass = "bg-red-50 hover:bg-red-100";
+                            warningTag = `<span class="ml-2 animate-blink bg-red-600 text-white text-[9px] px-1.5 py-0.5 rounded font-bold">超时预警</span>`;
+                        }
+                    }
+
+                    return `
+                        <tr class="${rowClass}">
+                            <td class="px-4 py-3 text-center"><input type="checkbox" class="order-checkbox" value="${o.id}"></td>
+                            <td class="px-4 py-3 font-mono text-xs">#${o.id}</td>
+                            <td class="px-4 py-3 font-medium">${o.service_name}</td>
+                            <td class="px-4 py-3 text-xs">${o.appointment_time}</td>
+                            <td class="px-4 py-3">
+                                <span class="${o.status === '待接单' ? 'bg-amber-100 text-amber-600' : 'bg-blue-100 text-blue-600'} text-[10px] px-2 py-0.5 rounded-full font-bold">${o.status}</span>
+                                ${warningTag}
+                            </td>
+                            <td class="px-4 py-3 text-sm font-medium text-slate-700">${o.staff_name || '--'}</td>
+                            <td class="px-4 py-3 text-center">
+                                ${o.status === '待接单' ? `<button onclick="assignOrder(${o.id})" class="bg-indigo-100 text-indigo-600 px-2 py-1 rounded text-xs font-bold hover:bg-indigo-200">指派</button>` : `<button onclick="assignOrder(${o.id})" class="bg-amber-100 text-amber-600 px-2 py-1 rounded text-xs font-bold hover:bg-amber-200">改派</button>`}
+                            </td>
+                        </tr>`;
+                }).join('') || '<tr><td colspan="7" class="p-4 text-center text-slate-400">暂无待调度订单</td></tr>';
             } catch (e) { console.error('Load dispatch error:', e); }
         }
 

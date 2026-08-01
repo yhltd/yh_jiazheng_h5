@@ -88,8 +88,16 @@
                         <h3 class="text-xl font-bold text-slate-800 mb-2">${order.service_name}</h3>
                         <div class="text-sm text-slate-500 space-y-2 mb-6">
                             <p><i class="fas fa-user mr-2"></i>客户: ${order.customer_name}</p>
+                            <p><i class="fas fa-map-marker-alt mr-2 text-red-500"></i>地址: <span class="text-slate-700 font-medium">${order.address || '未填写地址'}</span></p>
                             <p><i class="far fa-clock mr-2"></i>预约时间: ${order.appointment_time}</p>
                         </div>
+                        ${order.address ? `
+                        <a href="https://uri.amap.com/marker?name=服务地点&coord=${encodeURIComponent(order.address)}&src=myapp"
+                           target="_blank"
+                           class="flex items-center justify-center gap-2 w-full py-2 mb-6 bg-blue-50 text-blue-600 rounded-xl border border-blue-100 text-sm font-bold hover:bg-blue-100 transition-all">
+                            <i class="fas fa-directions"></i> 一键导航至客户地址
+                        </a>` : ''}
+
 
                         <!-- 照片上传区 -->
                         <div class="space-y-4">

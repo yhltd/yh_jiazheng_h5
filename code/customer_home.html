@@ -105,6 +105,22 @@
     </div>
 
     <div class="max-w-md mx-auto p-4">
+        <!-- 快捷预约/重复预约区域 -->
+        <div id="quickRepeatSection" class="hidden bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl p-4 mb-6 shadow-md text-white flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
+                    <i class="fas fa-redo-alt"></i>
+                </div>
+                <div>
+                    <p class="text-xs opacity-80">再次预约</p>
+                    <p id="lastOrderServiceName" class="font-bold text-sm truncate w-32">服务名称</p>
+                </div>
+            </div>
+            <button id="btnRepeatOrder" class="bg-white text-indigo-600 px-4 py-2 rounded-xl text-xs font-bold hover:bg-indigo-50 transition-all active:scale-95 shadow-sm">
+                立即预约
+            </button>
+        </div>
+
         <!-- 服务分类概览 -->
         <div class="grid grid-cols-3 gap-3 mb-8" id="categoryContainer">
             <!-- 由 JS 动态生成 -->
@@ -147,9 +163,28 @@
                     </div>
                 </div>
 
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <label class="block text-sm font-medium text-slate-600 mb-1">服务地址</label>
+                    <div class="flex flex-wrap gap-2 mb-2">
+                        <select id="bookProvince" onchange="updateBookCity()" class="flex-1 min-w-[80px] px-2 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                            <option value="">省</option>
+                        </select>
+                        <select id="bookCity" onchange="updateBookDistrict()" class="flex-1 min-w-[80px] px-2 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                            <option value="">市</option>
+                        </select>
+                        <select id="bookDistrict" class="flex-1 min-w-[120px] px-2 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                            <option value="">区/县</option>
+                        </select>
+                    </div>
+                    <input type="text" id="bookAddressDetail" required placeholder="街道, 门牌号等详细地址" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+
                 <div class="flex gap-3 mt-6">
                     <button type="button" onclick="closeModal()" class="flex-1 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium">取消</button>
                     <button type="submit" class="flex-1 py-2 rounded-lg bg-indigo-600 text-white font-bold shadow-md hover:bg-indigo-700">立即预约</button>
+                </div>
+                <div class="mt-4 p-3 bg-indigo-50 rounded-lg border border-indigo-100">
+                    <p class="text-[10px] text-indigo-400 text-center">填写准确地址，方便服务员快速导航</p>
                 </div>
             </form>
         </div>
@@ -273,6 +308,9 @@
 
         async function init() {
             try {
+                // 初始化地址数据
+                await initAddressData();
+
                 // 加载用户信息
                 const userRes = await fetch('/api/profile');
                 if (userRes.ok) {
@@ -307,6 +345,9 @@
                     `;
                 }
 
+                // 检查最后一次订单 (快捷预约)
+                await loadLastOrder();
+
                 // 加载服务列表
                 const servRes = await fetch('/api/services');
                 allServices = await servRes.json();
@@ -325,6 +366,88 @@
             } catch (e) {
                 console.error('Initialization error:', e);
                 // 移除了这里的 alert('加载数据失败，请重新登录');
+            }
+        }
+
+        async function initAddressData() {
+            try {
+                const provRes = await fetch('/api/system/provinces');
+                const provinces = await provRes.json();
+                const provSelect = document.getElementById('bookProvince');
+                if (provSelect) {
+                    provSelect.innerHTML = '<option value="">省</option>';
+                    provinces.forEach(prov => {
+                        provSelect.add(new Option(prov, prov));
+                    });
+                    if (provSelect.options.length > 1) {
+                        provSelect.selectedIndex = 1;
+                        updateBookCity();
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to load provinces:', e);
+            }
+        }
+
+        async function updateBookCity() {
+            const prov = document.getElementById('bookProvince').value;
+            const citySelect = document.getElementById('bookCity');
+            const distSelect = document.getElementById('bookDistrict');
+            citySelect.innerHTML = '<option value="">市</option>';
+            distSelect.innerHTML = '<option value="">区/县</option>';
+            if (!prov) return;
+
+            try {
+                const res = await fetch(`/api/system/cities?province=${encodeURIComponent(prov)}`);
+                const cities = await res.json();
+                cities.forEach(city => {
+                    citySelect.add(new Option(city, city));
+                });
+                if (citySelect.options.length > 1) {
+                    citySelect.selectedIndex = 1;
+                    updateBookDistrict();
+                }
+            } catch (e) {
+                console.error('Failed to load cities:', e);
+            }
+        }
+
+        async function updateBookDistrict() {
+            const prov = document.getElementById('bookProvince').value;
+            const city = document.getElementById('bookCity').value;
+            const distSelect = document.getElementById('bookDistrict');
+            distSelect.innerHTML = '<option value="">区/县</option>';
+            if (!prov || !city) return;
+
+            try {
+                const res = await fetch(`/api/system/districts?province=${encodeURIComponent(prov)}&city=${encodeURIComponent(city)}`);
+                const districts = await res.json();
+                districts.forEach(dist => {
+                    distSelect.add(new Option(dist, dist));
+                });
+                if (distSelect.options.length > 1) {
+                    distSelect.selectedIndex = 1;
+                }
+            } catch (e) {
+                console.error('Failed to load districts:', e);
+            }
+        }
+        async function loadLastOrder() {
+            try {
+                const res = await fetch('/api/orders/last_order');
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.status === 'success') {
+                        const order = data.order;
+                        document.getElementById('lastOrderServiceName').innerText = order.service_name;
+                        document.getElementById('quickRepeatSection').classList.remove('hidden');
+                        document.getElementById('btnRepeatOrder').onclick = () => {
+                            openBookModal(order.service_id, order.service_name, order.total_price, '--');
+                        };
+                    }
+                }
+            } catch (e) {
+                console.error('Load last order error:', e);
             }
         }
 
@@ -461,11 +584,20 @@
 
         document.getElementById('bookForm').onsubmit = async function(e) {
             e.preventDefault();
+            const prov = document.getElementById('bookProvince').value;
+            const city = document.getElementById('bookCity').value;
+            const dist = document.getElementById('bookDistrict').value;
+            const detail = document.getElementById('bookAddressDetail').value;
+            const fullAddress = `${prov}${city}${dist}${detail}`;
+
             const data = {
                 service_id: document.getElementById('bookServiceId').value,
                 price: document.getElementById('bookPrice').value,
-                time: document.getElementById('bookTime').value
+                time: document.getElementById('bookTime').value,
+                address: fullAddress
             };
+
+
 
             try {
                 const res = await fetch('/api/orders/create', {

@@ -8,7 +8,7 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
 <body class="bg-slate-50 min-h-screen pb-20">
-    <nav class="bg-blue-900 text-white shadow-md p-4 sticky top-0 z-50">
+    <nav class="bg-indigo-600 text-white shadow-md p-4 sticky top-0 z-50">
         <div class="max-w-6xl mx-auto flex justify-between items-center">
             <h1 class="text-lg font-bold">
                 <i class="fas fa-user-circle mr-2"></i>个人中心
@@ -166,12 +166,45 @@
     </div>
 
     <footer class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around py-3 text-slate-400">
-        <div id="navFooterItems" class="flex w-full justify-around">
-            <!-- 导航项由 JS 根据角色动态生成 -->
-        </div>
+        <a href="customer_home.html" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
+            <i class="fas fa-home text-xl mb-1"></i><span class="text-xs">首页</span>
+        </a>
+        <a href="javascript:void(0)" onclick="handleProtectedLink('customer_summary.html')" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
+            <i class="fas fa-chart-pie text-xl mb-1"></i><span class="text-xs">汇总</span>
+        </a>
+        <button onclick="showChatSelection()" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
+            <i class="fas fa-comment-dots text-xl mb-1"></i><span class="text-xs">沟通</span>
+        </button>
+        <a href="javascript:void(0)" onclick="handleProtectedLink('order_detail.html')" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
+            <i class="fas fa-calendar-check text-xl mb-1"></i><span class="text-xs">订单</span>
+        </a>
+        <a href="javascript:void(0)" onclick="handleProtectedLink('profile.html')" class="flex flex-col items-center text-indigo-600 font-bold">
+            <i class="fas fa-user text-xl mb-1"></i><span class="text-xs">我的</span>
+        </a>
     </footer>
 
     <script>
+        async function handleProtectedLink(url) {
+            if (await checkLogin()) {
+                window.location.href = url;
+            }
+        }
+
+        async function checkLogin() {
+            try {
+                const res = await fetch('/api/profile');
+                if (res.status === 401) {
+                    alert('请先登录后再进行此操作');
+                    window.location.href = 'login.html';
+                    return false;
+                }
+                return true;
+            } catch (e) {
+                console.error('Login checkLogin error:', e);
+                return false;
+            }
+        }
+
         // 将核心函数定义在最顶层，确保第一时间加载
         window.openCouponModal = function() {
             const modal = document.getElementById('couponModal');
@@ -182,6 +215,10 @@
                     loadMyCoupons();
                 }
             }
+        }
+
+        function showChatSelection() {
+            window.location.href = 'customer_home.html#chat';
         }
 
         async function loadProfile() {
@@ -246,7 +283,7 @@
                 }
 
                 // 动态渲染底部导航
-                renderFooterNav(data.role);
+                // renderFooterNav(data.role);
             } catch (e) {
                 console.error(e);
                 alert('加载用户资料失败，请重新登录');

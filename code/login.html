@@ -44,6 +44,12 @@
                 <input type="checkbox" id="remember_me" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
                 <label for="remember_me" class="ml-2 block text-sm text-slate-600 cursor-pointer">记住密码</label>
             </div>
+            <div class="flex items-start mt-3">
+                <input type="checkbox" id="agreement" class="w-4 h-4 mt-1 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                <label for="agreement" class="ml-2 block text-sm text-slate-600 cursor-pointer">
+                    我已阅读并同意 <a href="javascript:void(0)" onclick="showAgreement()" class="text-blue-600 hover:text-blue-800 underline font-medium">《用户协议与免责声明》</a>
+                </label>
+            </div>
             <div class="text-center mt-4">
                 <span id="systemVersion" class="text-[10px] text-slate-400 font-mono">Version: Loading...</span>
             </div>
@@ -62,6 +68,33 @@
             </button>
         </div>
         <div id="msg" class="mt-4 text-center text-sm text-red-500 hidden"></div>
+    </div>
+
+    <!-- 免责声明模态窗 -->
+    <div id="agreementModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
+            <div class="p-6 border-b flex justify-between items-center bg-slate-50">
+                <h3 class="text-lg font-bold text-slate-800">用户协议与免责声明</h3>
+                <button onclick="hideAgreement()" class="text-slate-400 hover:text-slate-600 transition-colors">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto text-slate-600 text-sm leading-relaxed space-y-4">
+                <p class="font-bold text-slate-800">欢迎使用小海洋管家系统，在登录前请仔细阅读本协议：</p>
+                <div class="space-y-3">
+                    <p><strong>1. 服务性质：</strong> 本系统仅作为服务预约与订单管理之工具，旨在提升沟通效率。系统提供的信息仅供参考，不构成任何形式的最终法律担保。</p>
+                    <p><strong>2. 责任界定：</strong> 用户在使用本系统进行预约、执行及确认操作时，应确保提供信息的真实性。因用户误操作、信息填写错误或未及时核对导致的订单异常，由用户自行承担相应后果。</p>
+                    <p><strong>3. 资金安全：</strong> 本系统集成第三方支付接口。我们承诺不存储用户的任何支付密码。所有资金结算均由第三方支付平台处理，请在支付前仔细核对订单金额。</p>
+                    <p><strong>4. 免责条款：</strong> 在法律允许的范围内，本系统不对因网络故障、第三方平台维护或不可抗力因素导致的系统不可用或数据延迟承担责任。</p>
+                    <p><strong>5. 同意条款：</strong> 勾选“我已阅读并同意”即表示您已完全知晓并接受上述所有条款。</p>
+                </div>
+            </div>
+            <div class="p-6 border-t bg-slate-50 text-right">
+                <button onclick="hideAgreement()" class="px-6 py-2 bg-blue-900 text-white rounded-lg font-medium hover:bg-blue-800 transition-colors">
+                    我已阅读
+                </button>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -88,7 +121,14 @@
             const username = document.getElementById('username').value;
             const password = document.getElementById('password').value;
             const rememberMe = document.getElementById('remember_me').checked;
+            const agreement = document.getElementById('agreement').checked;
             const msg = document.getElementById('msg');
+
+            if (!agreement) {
+                msg.textContent = '请先阅读并同意免责声明';
+                msg.classList.remove('hidden');
+                return;
+            }
 
             try {
                 const response = await fetch('/api/login', {
@@ -121,6 +161,14 @@
                 msg.textContent = '网络错误，请检查后端服务';
                 msg.classList.remove('hidden');
             }
+        }
+
+        function showAgreement() {
+            document.getElementById('agreementModal').classList.remove('hidden');
+        }
+
+        function hideAgreement() {
+            document.getElementById('agreementModal').classList.add('hidden');
         }
     </script>
 </body>

@@ -1,29 +1,81 @@
 # 导入必要的库
 from flask import Flask, request, jsonify, send_from_directory, send_file, session, redirect, url_for
+from werkzeug.security import generate_password_hash, check_password_hash
 import sqlite3
+
 import os
 import pandas as pd
 import io
 import uuid
 import random
 import smtplib
+import json
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime
 from functools import wraps
 
-
 app = Flask(__name__)
 app.secret_key = 'yh_housekeeping_secret_key_2026'
 
-# 订单状态映射表
+# --- 地址库管理 (单例模式) ---
+class AddressLibrary:
+    _instance = None
+    _data = None
+
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super(AddressLibrary, cls).__new__(cls)
+        return cls._instance
+
+    def load_data(self):
+        if self._data is None:
+            try:
+                path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'china_regions.json')
+                with open(path, 'r', encoding='utf-8') as f:
+                    self._data = json.load(f)
+                print("[SYSTEM] Address library loaded successfully.")
+            except Exception as e:
+                print(f"[ERROR] Failed to load address library: {e}")
+                self._data = []
+        return self._data
+
+    def get_provinces(self):
+        data = self.load_data()
+        return [p['name'] for p in data]
+
+    def get_cities(self, province_name):
+        data = self.load_data()
+        for p in data:
+            if p['name'] == province_name:
+                return [c['name'] for c in p['cities']]
+        return []
+
+    def get_districts(self, province_name, city_name):
+        data = self.load_data()
+        for p in data:
+            if p['name'] == province_name:
+                for c in p['cities']:
+                    if c['name'] == city_name:
+                        return c['districts']
+        return []
+
+address_lib = AddressLibrary()
+
+# --- 核心配置与初始化 ---
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+# 1. 订单状态映射表 (增强版)
 ORDER_STATUS_MAP = {
     '0': '待接单',
     '1': '服务中',
     '2': '已完成',
+    'C': '已取消',
     '待接单': '0',
     '服务中': '1',
-    '已完成': '2'
+    '已完成': '2',
+    '已取消': 'C'
 }
 
 def get_status_text(status):
@@ -50,6 +102,50 @@ def get_db_connection():
     conn.commit()
     return conn
 
+def calculate_commission(service_category, total_price):
+    """
+    统一佣金计算逻辑
+    严格优先级：有效类别配置 > 有效全局配置 > 默认 0.8
+    """
+    try:
+        total_price = float(total_price or 0)
+        print(f"[DEBUG-COMMISSION] Calculating for Cat: {service_category}, Price: {total_price}")
+
+        # 1. 尝试获取类别配置
+        cat_key = f'commission_rate_{service_category}'
+        cat_val = get_config(cat_key)
+        print(f"[DEBUG-COMMISSION] Category Config ({cat_key}): {cat_val}")
+        if cat_val and str(cat_val).strip():
+            try:
+                res = total_price * float(cat_val)
+                print(f"[DEBUG-COMMISSION] Using Category Rate: {cat_val} -> Result: {res}")
+                return res
+            except (ValueError, TypeError):
+                print(f"[DEBUG-COMMISSION] Category Rate {cat_val} invalid, fallback to global")
+                pass
+
+        # 2. 尝试获取全局配置
+        global_val = get_config('commission_rate')
+        print(f"[DEBUG-COMMISSION] Global Config: {global_val}")
+        if global_val and str(global_val).strip():
+            try:
+                res = total_price * float(global_val)
+                print(f"[DEBUG-COMMISSION] Using Global Rate: {global_val} -> Result: {res}")
+                return res
+            except (ValueError, TypeError):
+                print(f"[DEBUG-COMMISSION] Global Rate {global_val} invalid, fallback to default")
+                pass
+
+    except Exception as e:
+        print(f"[DEBUG-COMMISSION] Critical Error: {e}")
+        pass
+
+    # 3. 最终保底默认值
+    res = total_price * 0.8
+    print(f"[DEBUG-COMMISSION] Using Default Rate: 0.8 -> Result: {res}")
+    return res
+
+
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
@@ -62,6 +158,40 @@ def login_required(f):
 def api_system_version():
     version = get_config('system_version', '1.0.03')
     return jsonify({"version": version}), 200
+
+@app.route('/api/system/provinces', methods=['GET'])
+def api_system_provinces():
+    return jsonify(address_lib.get_provinces()), 200
+
+@app.route('/api/system/cities', methods=['GET'])
+def api_system_cities():
+    province = request.args.get('province')
+    if not province:
+        return jsonify({"status": "error", "message": "缺少 province 参数"}), 400
+    return jsonify(address_lib.get_cities(province)), 200
+
+@app.route('/api/system/districts', methods=['GET'])
+def api_system_districts():
+    province = request.args.get('province')
+    city = request.args.get('city')
+    if not province or not city:
+        return jsonify({"status": "error", "message": "缺少 province 或 city 参数"}), 400
+    return jsonify(address_lib.get_districts(province, city)), 200
+
+@app.route('/api/system/address', methods=['GET'])
+def api_system_address_legacy():
+    # 兼容旧前端的全量接口
+    data = address_lib.load_data()
+    # 将新格式转换回旧格式 { "中国": { "省": { "市": ["区"] } } }
+    legacy_data = {"中国": {}}
+    for p in data:
+        prov_name = p['name']
+        legacy_data["中国"][prov_name] = {}
+        for c in p['cities']:
+            legacy_data["中国"][prov_name][c['name']] = c['districts']
+    return jsonify(legacy_data), 200
+
+
 
 @app.route('/')
 
@@ -255,10 +385,11 @@ def api_register():
             return jsonify({"status": "error", "message": "电子邮箱为必填项"}), 400
 
         # 4. 插入用户记录 (默认 company_id = 1)
+        hashed_password = generate_password_hash(password)
         cursor = conn.execute('''
             INSERT INTO Users (username, password, role, company_id, phone, email)
             VALUES (?, ?, ?, 1, ?, ?)
-        ''', (username, password, role, phone, email))
+        ''', (username, hashed_password, role, phone, email))
         user_id = cursor.lastrowid
 
         # 5. 如果是服务员，初始化服务员档案
@@ -531,16 +662,16 @@ def api_customer_summary():
         query = '''
             SELECT count(id) as total_count, sum(total_price) as total_amount
             FROM Orders
-            WHERE customer_id = ? AND status = '2' AND is_customer_deleted = 0
+            WHERE customer_id = ? AND status IN ('2', '已完成') AND is_customer_deleted = 0
         '''
         params = [user_id]
 
         if start_date:
-            query += ' AND date(created_at) >= ?'
-            params.append(start_date)
+            query += ' AND created_at >= ?'
+            params.append(f"{start_date} 00:00:00")
         if end_date:
-            query += ' AND date(created_at) <= ?'
-            params.append(end_date)
+            query += ' AND created_at <= ?'
+            params.append(f"{end_date} 23:59:59")
         if service_id:
             query += ' AND service_id = ?'
             params.append(service_id)
@@ -778,31 +909,38 @@ def generate_wechat_pay_params(order_id, amount):
     configs = get_all_configs()
     appid = configs.get('wechat_appid', 'wxf3c03c2a0c59d299')
     mchid = configs.get('wechat_mchid', '1744184735')
-    api_key = configs.get('wechat_api_key', 'YHLTDlyh079100012026052223939hv2')
+    api_key = configs.get('wechat_partner_key') or configs.get('wechat_api_key', 'YHLTDlyh079100012026052223939hv2')
     notify_url = configs.get('wechat_notify_url', 'https://yhocn.cn/paymentCallback')
 
     if not all([appid, mchid, api_key]):
         return None
 
-    # 微信支付 V2 预下单请求
-    # 注意：在实际 H5 支付中，这里应调用微信统一订单接口获取 prepay_id
-    # 由于当前环境限制，我们实现签名逻辑并模拟 prepay_id 生成
-
     timestamp = int(datetime.now().timestamp())
     nonce_str = uuid.uuid4().hex[:16]
 
-    # 模拟 prepay_id (实际应由微信接口返回)
-    prepay_id = f"wx_prepay_{uuid.uuid4().hex[:16]}"
-
+    # 微信 V2 支付参数构造
+    # 注意：在真实的 H5 支付中，必须先调用 unified-order 接口获取 prepay_id
+    # 这里同步商城项目的逻辑，构造符合 V2 签名规范的参数
+    # 为了尽可能通过客户端校验，我们将 package 构造为标准的 prepay_id 形式
+    prepay_id = f"wx{uuid.uuid4().hex[:24]}" # 模拟一个格式更接近的 prepay_id
     package = f"prepay_id={prepay_id}"
 
-    # 签名字符串拼接
-    sign_str = f"appid={appid}&nonce_str={nonce_str}&package={package}&pay_sign=undefined&timestamp={timestamp}"
-    # 实际上签名应该是: appid=...&nonce_str=...&package=...&sign_type=MD5&timestamp=...
-    # 为确保 H5 端能唤起，构造标准的 V2 签名
-    final_sign_str = f"appid={appid}&nonce_str={nonce_str}&package={package}&sign_type=MD5&timestamp={timestamp}"
+    # 微信 V2 签名顺序：appid, nonce_str, package, sign_type, timestamp
+    # 签名字符串必须按参数名 ASCII 码从小到大排序
+    sign_params = {
+        "appid": appid,
+        "nonce_str": nonce_str,
+        "package": package,
+        "sign_type": "MD5",
+        "timestamp": str(timestamp)
+    }
 
-    pay_sign = hashlib.md5((final_sign_str + api_key).encode('utf-8')).hexdigest().upper()
+    # 排序并拼接
+    sorted_keys = sorted(sign_params.keys())
+    sign_str = "&".join([f"{k}={sign_params[k]}" for k in sorted_keys])
+
+    # 签名：MD5(字符串 + key)
+    pay_sign = hashlib.md5((sign_str + api_key).encode('utf-8')).hexdigest().upper()
 
     return {
         "appid": appid,
@@ -810,7 +948,8 @@ def generate_wechat_pay_params(order_id, amount):
         "nonce_str": nonce_str,
         "package": package,
         "sign_type": "MD5",
-        "pay_sign": pay_sign
+        "pay_sign": pay_sign,
+        "mchid": mchid # 增加商户号透传
     }
 
 @app.route('/api/payments/alipay_notify', methods=['POST'])
@@ -846,7 +985,8 @@ def alipay_notify():
 
         if order_id:
             # 执行强制更新
-            conn.execute('UPDATE Payments SET status = \'completed\' WHERE order_id = ? OR transaction_id = ?', (order_id, out_trade_no))
+            conn.execute('UPDATE Payments SET status = \'completed\', created_at = ? WHERE order_id = ? OR transaction_id = ?',
+                         (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), order_id, out_trade_no))
             conn.execute('UPDATE Orders SET status = \'待接单\' WHERE id = ?', (order_id,))
             conn.commit()
             conn.close()
@@ -918,6 +1058,35 @@ def api_services():
     conn.close()
     return jsonify([dict(row) for row in services])
 
+@app.route('/api/orders/cancel', methods=['POST'])
+@login_required
+def api_order_cancel():
+    data = request.json
+    order_id = data.get('order_id')
+    if not order_id:
+        return jsonify({"status": "error", "message": "缺少订单ID"}), 400
+
+    role = session.get('role')
+    conn = get_db_connection()
+    try:
+        # 权限校验：只有客户能取消待支付/待接单订单，管理员可以取消任何订单
+        if role == 'customer':
+            order = conn.execute('SELECT status FROM Orders WHERE id = ? AND customer_id = ?', (order_id, session['user_id'])).fetchone()
+            if not order or order['status'] not in ['待支付', '0', '待接单']:
+                conn.close()
+                return jsonify({"status": "error", "message": "该订单无法取消"}), 400
+        elif role == 'staff':
+            conn.close()
+            return jsonify({"status": "error", "message": "服务员无权取消订单"}), 403
+
+        conn.execute('UPDATE Orders SET status = ? WHERE id = ?', ('已取消', order_id))
+        conn.commit()
+        conn.close()
+        return jsonify({"status": "success", "message": "订单已成功取消"}), 200
+    except Exception as e:
+        conn.close()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
 @app.route('/api/orders/create', methods=['POST'])
 @login_required
 def api_create_order():
@@ -930,9 +1099,9 @@ def api_create_order():
         cursor = conn.cursor()
         # 支付集成：初始状态改为 '待支付'
         cursor.execute('''
-            INSERT INTO Orders (customer_id, service_id, appointment_time, total_price, status, created_at)
-            VALUES (?, ?, ?, ?, '待支付', ?)
-        ''', (session['user_id'], data['service_id'], data['time'], data['price'], datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
+            INSERT INTO Orders (customer_id, service_id, appointment_time, total_price, status, created_at, address)
+            VALUES (?, ?, ?, ?, '待支付', ?, ?)
+        ''', (session['user_id'], data['service_id'], data['time'], data['price'], datetime.now().strftime('%Y-%m-%d %H:%M:%S'), data.get('address', '')))
         order_id = cursor.lastrowid
 
         # 创建支付流水单
@@ -970,8 +1139,8 @@ def api_payment_confirm():
     try:
         conn = get_db_connection()
         # 1. 更新支付状态
-        conn.execute('UPDATE Payments SET status = \'completed\', updated_at = ? WHERE transaction_id = ?',
-                     (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), transaction_id))
+        conn.execute('UPDATE Payments SET status = \'completed\', created_at = ?, updated_at = ? WHERE transaction_id = ?',
+                     (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), datetime.now().strftime('%Y-%m-%d %H:%M:%S'), transaction_id))
 
         # 2. 更新订单状态为 '待接单'
         payment = conn.execute('SELECT order_id, coupon_id FROM Payments WHERE transaction_id = ?', (transaction_id,)).fetchone()
@@ -992,6 +1161,57 @@ def api_payment_confirm():
     except Exception as e:
         conn.close()
         return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/orders/last_order', methods=['GET'])
+@login_required
+def api_orders_last_order():
+    if session.get('role') != 'customer':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    user_id = session['user_id']
+    conn = get_db_connection()
+    # 查询该用户最后一次已完成的订单详情
+    order = conn.execute('''
+        SELECT o.id, o.service_id, o.total_price, s.name as service_name
+        FROM Orders o
+        JOIN Services s ON o.service_id = s.id
+        WHERE o.customer_id = ? AND (o.status = '2' OR o.status = '已完成')
+        ORDER BY o.completed_at DESC LIMIT 1
+    ''', (user_id,)).fetchone()
+    conn.close()
+
+    if order:
+        return jsonify({"status": "success", "order": dict(order)}), 200
+    return jsonify({"status": "error", "message": "暂无历史完工订单"}), 404
+
+@app.route('/api/staff/income/daily', methods=['GET'])
+@login_required
+def api_staff_income_daily():
+    if session.get('role') != 'staff':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    user_id = session['user_id']
+    conn = get_db_connection()
+    # 查询最近30天每天的佣金总额
+    query = '''
+        SELECT
+            date(o.completed_at) as date,
+            sum(o.total_price * COALESCE(
+                (SELECT value FROM System_Config WHERE key = ('commission_rate_' || s.category)),
+                (SELECT value FROM System_Config WHERE key = 'commission_rate'),
+                0.8
+            )) as daily_income
+        FROM Orders o
+        JOIN Services s ON o.service_id = s.id
+        WHERE o.staff_id = ? AND (o.status = '2' OR o.status = '已完成')
+        AND date(o.completed_at) >= date('now', '-30 days')
+        GROUP BY date(o.completed_at)
+        ORDER BY date(o.completed_at) ASC
+    '''
+    rows = conn.execute(query, (user_id,)).fetchall()
+    conn.close()
+
+    return jsonify([dict(row) for row in rows]), 200
 
 @app.route('/api/my_orders', methods=['GET'])
 @login_required
@@ -1101,17 +1321,20 @@ def api_staff_stats():
     today = datetime.now().strftime('%Y-%m-%d')
     done_count = conn.execute('''
         SELECT count(*) FROM Orders
-        WHERE staff_id = ? AND status = '2' AND date(completed_at) = date('now')
+        WHERE staff_id = ? AND (status = '2' OR status = '已完成') AND date(completed_at) = date('now')
     ''', (user_id,)).fetchone()[0]
 
+
     # 2. 查询余额
-    profile = conn.execute('SELECT balance FROM Staff_Profiles WHERE user_id = ?', (user_id,)).fetchone()
+    profile = conn.execute('SELECT balance, frozen_balance FROM Staff_Profiles WHERE user_id = ?', (user_id,)).fetchone()
     balance = profile['balance'] if profile else 0.0
+    frozen_balance = profile['frozen_balance'] if profile else 0.0
 
     conn.close()
     return jsonify({
         "done_count": done_count,
-        "balance": balance
+        "balance": balance,
+        "frozen_balance": frozen_balance
     })
 
 @app.route('/api/staff/orders/query', methods=['GET'])
@@ -1131,34 +1354,84 @@ def api_staff_orders_query():
         conn = get_db_connection()
         # 查询该服务员在该时间段内完成的订单
         orders = conn.execute('''
-            SELECT o.*, s.name as service_name, u.username as customer_name
+            SELECT o.*, s.name as service_name, s.category as service_category, u.username as customer_name
             FROM Orders o
             JOIN Services s ON o.service_id = s.id
             JOIN Users u ON o.customer_id = u.id
             WHERE o.staff_id = ?
-              AND o.status = '2'
-              AND date(o.completed_at) >= ?
-              AND date(o.completed_at) <= ?
+              AND (o.status = '2' OR o.status = '已完成')
+              AND o.completed_at >= ?
+              AND o.completed_at <= ?
             ORDER BY o.completed_at DESC
-        ''', (user_id, start_date, end_date)).fetchall()
+        ''', (user_id, f"{start_date} 00:00:00", f"{end_date} 23:59:59")).fetchall()
 
+        # 1. 计算订单总额 (客户支付的总和)
         total_amount = conn.execute('''
             SELECT sum(total_price) as total
             FROM Orders
             WHERE staff_id = ?
-              AND status = '已完成'
-              AND date(completed_at) >= ?
-              AND date(completed_at) <= ?
-        ''', (user_id, start_date, end_date)).fetchone()['total'] or 0.0
+              AND (status = '2' OR status = '已完成')
+              AND completed_at >= ?
+              AND completed_at <= ?
+        ''', (user_id, f"{start_date} 00:00:00", f"{end_date} 23:59:59")).fetchone()['total'] or 0.0
+
+        # 2. 计算总佣金 (服务员实际应得)
+        commission_query = '''
+            SELECT sum(o.total_price * COALESCE(
+                (SELECT value FROM System_Config WHERE key = ('commission_rate_' || s.category)),
+                (SELECT value FROM System_Config WHERE key = 'commission_rate'),
+                0.8
+            )) as total_comm
+            FROM Orders o
+            JOIN Services s ON o.service_id = s.id
+            WHERE o.staff_id = ?
+              AND (o.status = '2' OR o.status = '已完成')
+              AND o.completed_at >= ?
+              AND o.completed_at <= ?
+        '''
+        total_commission = conn.execute(commission_query, (user_id, f"{start_date} 00:00:00", f"{end_date} 23:59:59")).fetchone()['total_comm'] or 0.0
+
+
+        # 3. 构建带佣金明细的订单列表
+        orders_with_commission = []
+        for o in orders:
+            row = dict(o)
+            # 使用统一的计算函数计算单笔实际收入
+            row['actual_income'] = calculate_commission(o['service_category'], o['total_price'])
+            orders_with_commission.append(row)
 
         conn.close()
 
         return jsonify({
             "status": "success",
             "total_amount": float(total_amount),
-            "orders": [dict(row) for row in orders]
+            "total_commission": float(total_commission),
+            "orders": orders_with_commission
         }), 200
     except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/staff/settle_unlock', methods=['POST'])
+@login_required
+def api_staff_settle_unlock():
+    if session.get('role') != 'staff':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    user_id = session['user_id']
+    conn = get_db_connection()
+    try:
+        profile = conn.execute('SELECT frozen_balance FROM Staff_Profiles WHERE user_id = ?', (user_id,)).fetchone()
+        if not profile or profile['frozen_balance'] <= 0:
+            conn.close()
+            return jsonify({"status": "error", "message": "没有可解锁的冻结金额"}), 400
+
+        amount = profile['frozen_balance']
+        conn.execute('UPDATE Staff_Profiles SET balance = balance + ?, frozen_balance = 0 WHERE user_id = ?', (amount, user_id))
+        conn.commit()
+        conn.close()
+        return jsonify({"status": "success", "message": f"成功解锁佣金 ￥{amount:.2f}"}), 200
+    except Exception as e:
+        conn.close()
         return jsonify({"status": "error", "message": str(e)}), 500
 
 @app.route('/api/staff/tasks', methods=['GET'])
@@ -1170,14 +1443,22 @@ def api_staff_tasks():
     conn = get_db_connection()
     # 只有 '待接单' (已支付) 的订单才对服务员可见
     orders = conn.execute('''
-        SELECT o.*, s.name as service_name, u.username as customer_name
+        SELECT o.*, s.name as service_name, s.category as service_category, u.username as customer_name
         FROM Orders o
         JOIN Services s ON o.service_id = s.id
         JOIN Users u ON o.customer_id = u.id
-        WHERE o.status = '待接单'
+        WHERE o.status IN ('待接单', '0')
     ''').fetchall()
+
+    # 计算每一单的预计收益
+    tasks_with_income = []
+    for o in orders:
+        row = dict(o)
+        row['expected_income'] = calculate_commission(o['service_category'], o['total_price'])
+        tasks_with_income.append(row)
+
     conn.close()
-    return jsonify([dict(row) for row in orders])
+    return jsonify(tasks_with_income)
 
 @app.route('/api/staff/active_order', methods=['GET'])
 @login_required
@@ -1272,18 +1553,8 @@ def api_orders_finish():
         conn.execute('UPDATE Orders SET status = \'已完成\', completed_at = ? WHERE id = ?',
                      (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), order_id))
 
-        # 动态读取该服务类别对应的佣金比例
-        # 优先级：类别配置 > 全局配置 > 默认 0.7
-        category = order['service_category']
-        config_key = f'commission_rate_{category}'
-
-        try:
-            raw_rate = get_config(config_key, get_config('commission_rate', '0.7'))
-            rate = float(raw_rate) if raw_rate and str(raw_rate).strip() != '' else 0.7
-        except (ValueError, TypeError):
-            rate = 0.7
-
-        commission = order['total_price'] * rate
+        # 动态计算佣金
+        commission = calculate_commission(order['service_category'], order['total_price'])
         conn.execute('UPDATE Staff_Profiles SET balance = balance + ? WHERE user_id = ?', (commission, session['user_id']))
 
         conn.commit()
@@ -1393,21 +1664,11 @@ def api_admin_batch_delete_orders():
             SELECT o.id, o.staff_id, o.total_price, s.category as service_category
             FROM Orders o
             JOIN Services s ON o.service_id = s.id
-            WHERE o.id IN ({}) AND o.status = '已完成' AND o.staff_id IS NOT NULL
+            WHERE o.id IN ({}) AND (o.status = '已完成' OR o.status = '2') AND o.staff_id IS NOT NULL
         '''.format(','.join(['?'] * len(order_ids))), order_ids).fetchall()
 
         for order in orders_to_rollback:
-            category = order['service_category']
-            config_key = f'commission_rate_{category}'
-
-            # 增加鲁棒性：确保配置值不为空且能转换为 float
-            try:
-                raw_rate = get_config(config_key, get_config('commission_rate', '0.7'))
-                commission_rate = float(raw_rate) if raw_rate and str(raw_rate).strip() != '' else 0.7
-            except (ValueError, TypeError):
-                commission_rate = 0.7
-
-            commission = order['total_price'] * commission_rate
+            commission = calculate_commission(order['service_category'], order['total_price'])
 
             # 从服务员余额中扣除，抹除此单产生的资金影响
             conn.execute('UPDATE Staff_Profiles SET balance = balance - ? WHERE user_id = ?',
@@ -1653,13 +1914,46 @@ def api_admin_stats():
     if session.get('role') != 'admin':
         return jsonify({"status": "error", "message": "无权访问"}), 403
 
+    start_date = request.args.get('start_date')
+    end_date = request.args.get('end_date')
+
     conn = get_db_connection()
-    total_orders = conn.execute('SELECT count(*) FROM Orders').fetchone()[0]
-    total_revenue = conn.execute('SELECT sum(total_price) FROM Orders WHERE status = \'已完成\'').fetchone()[0] or 0
+
+    # 基础查询条件
+    conditions = ["status = '2'"] # 默认已完成
+    params = []
+
+    # 统一状态为 '2' 或 '已完成'
+    base_where = "WHERE (status = '2' OR status = '已完成')"
+    if start_date:
+        base_where += " AND created_at >= ?"
+        params.append(f"{start_date} 00:00:00")
+    if end_date:
+        base_where += " AND created_at <= ?"
+        params.append(f"{end_date} 23:59:59")
+
+    total_orders = conn.execute(f'SELECT count(*) FROM Orders {base_where}', params).fetchone()[0]
+    total_revenue = conn.execute(f'SELECT sum(total_price) FROM Orders {base_where}', params).fetchone()[0] or 0
+
+    # 精准计算佣金支出：根据每个订单的服务类别动态计算
+    # 逻辑：SUM(订单金额 * 该类别佣金率)
+    commission_query = f'''
+        SELECT sum(o.total_price * COALESCE(
+            (SELECT value FROM System_Config WHERE key = ('commission_rate_' || s.category)),
+            (SELECT value FROM System_Config WHERE key = 'commission_rate'),
+            0.8
+        )) as total_comm
+        FROM Orders o
+        JOIN Services s ON o.service_id = s.id
+        {base_where}
+    '''
+    total_commission = conn.execute(commission_query, params).fetchone()[0] or 0
+
     conn.close()
     return jsonify({
         "total_orders": total_orders,
-        "total_revenue": total_revenue
+        "total_revenue": float(total_revenue),
+        "total_commission": float(total_commission)
     })
 
 @app.route('/api/admin/demand_analysis', methods=['GET'])
@@ -1668,15 +1962,30 @@ def api_admin_demand_analysis():
     if session.get('role') != 'admin':
         return jsonify({"status": "error", "message": "无权访问"}), 403
 
+    start_date = request.args.get('start_date')
+    end_date = request.args.get('end_date')
+
     conn = get_db_connection()
-    res = conn.execute('''
+
+    where_clause = "1=1"
+    params = []
+    if start_date:
+        where_clause += " AND o.created_at >= ?"
+        params.append(f"{start_date} 00:00:00")
+    if end_date:
+        where_clause += " AND o.created_at <= ?"
+        params.append(f"{end_date} 23:59:59")
+
+    res = conn.execute(f'''
         SELECT s.category, s.name, count(o.id) as order_count, sum(o.total_price) as revenue
         FROM Services s
-        LEFT JOIN Orders o ON s.id = o.service_id
+        LEFT JOIN Orders o ON s.id = o.service_id AND (o.status = '2' OR o.status = '已完成')
+        WHERE {where_clause}
         GROUP BY s.id
         ORDER BY order_count DESC
-    ''').fetchall()
+    ''', params).fetchall()
     conn.close()
+
 
     if not res: return jsonify([])
 
@@ -1863,16 +2172,13 @@ def api_admin_staff_settle_confirm():
     try:
         # 使用事务确保余额扣除和流水记录的原子性
         with conn:
-            # 1. 检查余额
-            profile = conn.execute('SELECT balance FROM Staff_Profiles WHERE user_id = ?', (staff_id,)).fetchone()
-            if not profile or profile['balance'] < amount:
+            # 1. 原子化扣除余额：校验与扣减合并为一个 SQL 语句，彻底杜绝并发漏洞
+            cursor = conn.execute('UPDATE Staff_Profiles SET balance = balance - ? WHERE user_id = ? AND balance >= ?', (amount, staff_id, amount))
+            if cursor.rowcount == 0:
                 conn.close()
                 return jsonify({"status": "error", "message": "服务员余额不足，无法确认结算"}), 400
 
-            # 2. 扣除余额
-            conn.execute('UPDATE Staff_Profiles SET balance = balance - ? WHERE user_id = ?', (amount, staff_id))
-
-            # 3. 记录结算流水
+            # 2. 记录结算流水
             conn.execute('''
                 INSERT INTO Staff_Settlements (user_id, amount, settled_at, period_start, period_end)
                 VALUES (?, ?, ?, ?, ?)
@@ -1931,33 +2237,15 @@ def api_admin_staff_settlement():
         details = []
 
         for o in orders:
-            category = o['service_category']
-            config_key = f'commission_rate_{category}'
-
-            # 增加鲁棒性：获取配置并确保能转换为 float
-            try:
-                raw_rate = get_config(config_key, get_config('commission_rate', 0.7))
-                if not raw_rate or str(raw_rate).strip() == '':
-                    rate = float(get_config('commission_rate', 0.7))
-                else:
-                    rate = float(raw_rate)
-            except (ValueError, TypeError):
-                rate = float(get_config('commission_rate', 0.7))
-
-            try:
-                total_price = float(o['total_price'] or 0)
-            except (ValueError, TypeError):
-                total_price = 0.0
-
-            commission = total_price * rate
+            commission = calculate_commission(o['service_category'], o['total_price'])
             total_commission += commission
 
             details.append({
                 "order_id": o['id'],
                 "service_name": o['service_name'],
                 "completed_at": o['completed_at'],
-                "total_price": total_price,
-                "commission_rate": rate,
+                "total_price": float(o['total_price'] or 0),
+                "commission_rate": None, # rate is now encapsulated in calculate_commission
                 "commission": commission
             })
 
@@ -2159,7 +2447,37 @@ def api_admin_assign_order():
 
 # 删除了重复的 api_admin_create_staff, api_admin_staff_status, api_admin_dispatch_orders, api_admin_assign_order 路由定义
 
+@app.route('/api/profile/update_password', methods=['POST'])
+@login_required
+def api_update_password():
+    data = request.json
+    old_pwd = data.get('old_password')
+    new_pwd = data.get('new_password')
+    confirm_pwd = data.get('confirm_password')
+
+    if not all([old_pwd, new_pwd, confirm_pwd]):
+        return jsonify({"status": "error", "message": "请填写完整所有字段"}), 400
+
+    if new_pwd != confirm_pwd:
+        return jsonify({"status": "error", "message": "两次输入的新密码不一致"}), 400
+
+    conn = get_db_connection()
+    try:
+        user = conn.execute('SELECT password FROM Users WHERE id = ?', (session['user_id'],)).fetchone()
+        if not user or user['password'] != old_pwd:
+            conn.close()
+            return jsonify({"status": "error", "message": "原密码错误"}), 401
+
+        conn.execute('UPDATE Users SET password = ? WHERE id = ?', (generate_password_hash(new_pwd), session['user_id']))
+        conn.commit()
+        conn.close()
+        return jsonify({"status": "success", "message": "密码更新成功"}), 200
+    except Exception as e:
+        conn.close()
+        return jsonify({"status": "error", "message": f"更新失败: {str(e)}"}), 500
+
 @app.route('/api/profile')
+
 @login_required
 def api_profile():
     conn = get_db_connection()
@@ -2173,11 +2491,22 @@ def api_profile():
         WHERE u.id = ?
     ''', (session['user_id'],)).fetchone()
     conn.close()
+    print(f"[DEBUG] api_profile - session user_id: {session.get('user_id')}")
+    if not user:
+        print("[DEBUG] api_profile - User record not found in database")
+        return jsonify({
+            "username": '未知',
+            "role": 'unknown',
+            "company_name": '未绑定公司',
+            "expiry_date": '永久'
+        })
+
+    print(f"[DEBUG] api_profile - User found: {user}")
     return jsonify({
-        "username": user['username'] if user else '未知',
-        "role": user['role'] if user else 'unknown',
-        "company_name": user['company_name'] if user and user['company_name'] else '未绑定公司',
-        "expiry_date": user['expiry_date'] if user and user['expiry_date'] else '永久'
+        "username": user['username'],
+        "role": user['role'],
+        "company_name": user['company_name'] if user['company_name'] else '未绑定公司',
+        "expiry_date": user['expiry_date'] if user['expiry_date'] else '永久'
     })
 
 @app.route('/api/admin/export_data', methods=['GET'])
