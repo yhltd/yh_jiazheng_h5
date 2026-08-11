@@ -1,49 +1,44 @@
-# Implementation Plan: Mobile-Friendly Product Dropdowns
+# Implementation Plan: Upgrade Log System to RotatingFileHandler
 
-## Problem Analysis
-The current implementation uses HTML5 `<datalist>`, which has inconsistent and often poor support on mobile browsers (often showing no options or failing to trigger). The user wants a custom UI component that:
-1. Replaces `datalist` with a custom dropdown.
-2. Triggers a scrollable list on click/focus.
-3. Allows quick selection and auto-fills product details.
+## Goal
+Replace manual file appending to `xinxi.txt` with a professional logging system using `RotatingFileHandler` to prevent disk space exhaustion and improve performance.
 
-## Proposed Changes
+## Technical Changes
 
-### 1. `inbound.html` and `outbound.html` (UI Changes)
-- **HTML**: 
-    - Wrap the `prodCode` input in a `relative` div.
-    - Remove `list="productList"` and the `<datalist id="productList">` element.
-    - Add a chevron-down icon for visual cue.
-    - Add a hidden `div` (e.g., `id="prodCodeList"`) to serve as the dropdown container.
-- **CSS**: 
-    - Ensure the dropdown has a high `z-index` and `max-height` with `overflow-y-auto` to be scrollable on mobile.
-- **JavaScript**:
-    - Create a `showProductList(id)` function: displays the dropdown and populates it with `globalProducts`.
-    - Create a `filterProductList(id)` function: filters the displayed items as the user types.
-    - Create a `selectProduct(id, product)` function: 
-        - Sets the input value to `product.ProductCode`.
-        - Calls `autoFillProduct()` to populate name, price, and spec.
-        - Hides the dropdown.
-    - Update the global click listener to hide the `prodCodeList`.
+### 1. Setup Logging Infrastructure
+In `app.py`, I will:
+- Import `logging` and `logging.handlers.RotatingFileHandler`.
+- Configure a global `logger` object:
+    - **Filename**: `xinxi.txt` (maintained for continuity as requested).
+    - **Max Size**: 5MB per file.
+    - **Backup Count**: 5 files (total 25MB max).
+    - **Format**: `[%(asctime)s] [%(levelname)s] %(message)s`.
 
-### 2. Comparison between Inbound and Outbound
-- Both pages share the same `globalProducts` logic and `autoFillProduct` function.
-- `inbound.html` already has a similar implementation for `supplier`, which can be used as a template.
-- `outbound.html` currently has a very basic `loadPartnerList` that tries to use `datalist` for customers; I will upgrade this to the custom dropdown style as well for consistency.
+### 2. Replace Manual File Writes
+I will replace all occurrences of:
+```python
+with open(os.path.join(BASE_DIR, 'xinxi.txt'), 'a', encoding='utf-8') as f:
+    f.write(f"[{datetime.now()}] ...\n")
+```
+with:
+```python
+logger.info("...") # or logger.error("...") depending on context
+```
 
-## Detailed Technical Steps
+### 3. Specific Locations to Update (based on grep)
+- Line 755, 765, 780, 786, 803, 808, 822, 826, 835, 858 (Refund logic)
+- Line 868 (Critical refund error - specifically targets `C:\xinxi.txt`, will be unified to the app log)
+- Line 1038 (Payment coupon update)
 
-### For `inbound.html`:
-- Modify the `prodCode` input section (lines 96-102).
-- Implement `showProductList`, `filterProductList`, `updateProductListUI`, and `selectProduct`.
-- Integrate these into the `onfocus` and `oninput` events.
-
-### For `outbound.html`:
-- Modify the `customer` input section (lines 78-93) to use the custom dropdown pattern.
-- Modify the `prodCode` input section (lines 96-102) to match the `inbound.html` custom dropdown.
-- Fix the `loadPartnerList` function to properly populate the custom customer dropdown.
+## Trade-offs & Considerations
+- **File Name**: I will keep the name `xinxi.txt` so existing monitors/users don't lose track of the file, but the extension `.txt` will now be managed by the `RotatingFileHandler`.
+- **Log Levels**: 
+    - `DEBUG` for key-value checks (e.g., private key options).
+    - `INFO` for general flow (e.g., attempting refund).
+    - `ERROR` for failures (e.g., Alipay config invalid).
+- **Timestamp**: `logging` provides its own timestamp, so `datetime.now()` inside the message string will be removed to avoid duplication.
 
 ## Verification Plan
-- **Mobile View**: Test on a mobile browser/emulator to ensure the list pops up and is scrollable.
-- **Functionality**: Verify that clicking a product fills the code, name, price, and specification.
-- **Search**: Verify that typing in the box filters the list in real-time.
-- **Closure**: Verify that clicking outside the component closes the list.
+1. Run the app and trigger a payment/refund flow.
+2. Verify `xinxi.txt` is created with the correct format.
+3. (Optional/Manual) Test rotation by temporarily setting `maxBytes` to a very small value (e.g., 1KB) and generating enough logs to see the `.1`, `.2` files appear.

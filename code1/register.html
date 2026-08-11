@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>加入小海洋 - 注册</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-cover bg-center bg-no-repeat min-h-screen flex items-center justify-center p-4 relative" style="background-image: url('https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&q=80&w=1920');">
+    <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"></div>
+    <div class="bg-white/90 backdrop-blur-md p-6 sm:p-8 rounded-2xl shadow-2xl w-full max-w-md border border-white/20 my-auto relative z-10">
+        <div class="text-center mb-8">
+            <div class="bg-blue-900 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-user-plus text-white text-2xl"></i>
+            </div>
+            <h1 class="text-2xl font-bold text-slate-800">注册账号</h1>
+            <p class="text-slate-500 text-sm mt-2">加入小海洋，享受专业家政服务</p>
+        </div>
+        <form onsubmit="handleRegister(event)" class="space-y-5">
+            <div class="space-y-1">
+                <label class="block text-sm font-medium text-slate-700 mb-1">注册角色</label>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="role" value="customer" checked class="peer hidden">
+                        <div class="text-center p-2 border rounded-lg text-sm text-slate-600 peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 transition-all">
+                            <i class="fas fa-user mr-1"></i> 客户
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="role" value="staff" class="peer hidden">
+                        <div class="text-center p-2 border rounded-lg text-sm text-slate-600 peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 transition-all">
+                            <i class="fas fa-tools mr-1"></i> 服务员
+                        </div>
+                    </label>
+                </div>
+            </div>
+            <div class="space-y-1">
+                <label class="block text-sm font-medium text-slate-700 mb-1">用户名</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                        <i class="fas fa-user"></i>
+                    </span>
+                    <input type="text" id="username" required
+                        class="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        placeholder="请输入唯一用户名">
+                </div>
+            </div>
+            <div class="space-y-1">
+                <label class="block text-sm font-medium text-slate-700 mb-1">设置密码</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                        <i class="fas fa-key"></i>
+                    </span>
+                    <input type="password" id="password" required
+                        class="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        placeholder="请输入登录密码">
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <div class="space-y-1">
+                    <label class="block text-sm font-medium text-slate-700 mb-1">手机号码</label>
+                    <div class="flex gap-2">
+                        <div class="relative flex-1">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                                <i class="fas fa-phone"></i>
+                            </span>
+                            <input type="text" id="phone" required
+                                class="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                                placeholder="请输入手机号">
+                        </div>
+                        <button type="button" onclick="sendCode('phone')" id="btn-phone-code"
+                            class="px-3 py-2 bg-blue-100 text-blue-600 rounded-lg text-xs font-medium hover:bg-blue-200 transition-all">
+                            获取验证码
+                        </button>
+                    </div>
+                </div>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                        <i class="fas fa-check-circle"></i>
+                    </span>
+                    <input type="text" id="phone_code" required
+                        class="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        placeholder="请输入手机验证码">
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <div class="space-y-1">
+                    <label class="block text-sm font-medium text-slate-700 mb-1">电子邮箱</label>
+                    <div class="flex gap-2">
+                        <div class="relative flex-1">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                                <i class="fas fa-envelope"></i>
+                            </span>
+                            <input type="email" id="email" required
+                                class="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                                placeholder="请输入邮箱地址">
+                        </div>
+                        <button type="button" onclick="sendCode('email')" id="btn-email-code"
+                            class="px-3 py-2 bg-blue-100 text-blue-600 rounded-lg text-xs font-medium hover:bg-blue-200 transition-all">
+                            获取验证码
+                        </button>
+                    </div>
+                </div>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                        <i class="fas fa-check-circle"></i>
+                    </span>
+                    <input type="text" id="email_code" required
+                        class="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        placeholder="请输入邮箱验证码">
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <div class="space-y-1">
+                    <label class="block text-sm font-medium text-slate-700 mb-1">居住地址</label>
+                    <div class="grid grid-cols-3 gap-2 mb-2">
+                        <select id="reg_province" onchange="updateCity()" class="p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">省</option>
+                        </select>
+                        <select id="reg_city" onchange="updateDistrict()" class="p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">市</option>
+                        </select>
+                        <select id="reg_district" class="p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">区</option>
+                        </select>
+                    </div>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                            <i class="fas fa-map-marker-alt"></i>
+                        </span>
+                        <input type="text" id="reg_address_detail"
+                            class="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                            placeholder="街道、门牌号等详细地址">
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-3 mt-6">
+                <button type="submit" class="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-2 rounded-lg transition-colors shadow-lg">
+                    立即注册
+                </button>
+                <button type="button" onclick="window.location.href='login.html'" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-600 font-medium py-2 rounded-lg transition-colors text-sm">
+                    已有账号？去登录
+                </button>
+            </div>
+        </form>
+        <div id="msg" class="mt-4 text-center text-sm text-red-500 hidden"></div>
+    </div>
+
+    <script>
+        let timers = { phone: null, email: null };
+
+        async function loadRegisterConfig() {
+            try {
+                const res = await fetch('/api/register/config');
+                const config = await res.json();
+
+                const phoneInput = document.getElementById('phone');
+                const phoneCodeInput = document.getElementById('phone_code');
+                const emailInput = document.getElementById('email');
+                const emailCodeInput = document.getElementById('email_code');
+
+                // 处理手机号配置
+                if (!config.phone_required) {
+                    phoneInput.required = false;
+                    phoneCodeInput.required = false;
+                    phoneInput.placeholder = '请输入手机号 (可选)';
+                    phoneCodeInput.placeholder = '请输入手机验证码 (可选)';
+                }
+
+                // 处理邮箱配置
+                if (!config.email_required) {
+                    emailInput.required = false;
+                    emailCodeInput.required = false;
+                    emailInput.placeholder = '请输入邮箱地址 (可选)';
+                    emailCodeInput.placeholder = '请输入邮箱验证码 (可选)';
+                }
+            } catch (e) {
+                console.error('Failed to load register config:', e);
+            }
+        }
+
+        let addressData = {};
+        async function loadAddressData() {
+            try {
+                const res = await fetch('/api/system/address');
+                addressData = await res.json();
+                const provSelect = document.getElementById('reg_province');
+                if (provSelect) {
+                    provSelect.innerHTML = ''; // 清空原有选项
+                    // 获取中国下的所有省份
+                    const chinaData = addressData['中国'] || {};
+                    Object.keys(chinaData).forEach(prov => {
+                        const opt = new Option(prov, prov);
+                        provSelect.add(opt);
+                    });
+                    // 默认选中第一个省份并触发市级更新
+                    if (provSelect.options.length > 0) {
+                        provSelect.selectedIndex = 0;
+                        updateCity();
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to load address data:', e);
+            }
+        }
+
+        function updateCity() {
+            const prov = document.getElementById('reg_province').value;
+            const citySelect = document.getElementById('reg_city');
+            const distSelect = document.getElementById('reg_district');
+            citySelect.innerHTML = '<option value="">市</option>';
+            distSelect.innerHTML = '<option value="">区</option>';
+            if (prov && addressData['中国'] && addressData['中国'][prov]) {
+                const cities = Object.keys(addressData['中国'][prov]);
+                cities.forEach(city => {
+                    citySelect.add(new Option(city, city));
+                });
+            }
+        }
+
+        function updateDistrict() {
+            const prov = document.getElementById('reg_province').value;
+            const city = document.getElementById('reg_city').value;
+            const distSelect = document.getElementById('reg_district');
+            distSelect.innerHTML = '<option value="">区</option>';
+            if (prov && city && addressData['中国'] && addressData['中国'][prov] && addressData['中国'][prov][city]) {
+                const districts = addressData['中国'][prov][city];
+                districts.forEach(dist => {
+                    distSelect.add(new Option(dist, dist));
+                });
+            }
+        }
+
+        // 页面加载时初始化配置
+        window.addEventListener('DOMContentLoaded', () => {
+            loadRegisterConfig();
+            loadAddressData();
+        });
+
+        async function sendCode(type) {
+            const targetId = type === 'phone' ? 'phone' : 'email';
+            const target = document.getElementById(targetId).value;
+            const btn = document.getElementById(`btn-${type}-code`);
+            const msg = document.getElementById('msg');
+
+            if (!target) {
+                alert('请先输入' + (type === 'phone' ? '手机号' : '邮箱'));
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/send_code', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ target, type })
+                });
+                const res = await response.json();
+
+                if (res.status === 'success') {
+                    // 启动倒计时
+                    let seconds = 60;
+                    btn.disabled = true;
+                    btn.classList.add('opacity-50', 'cursor-not-allowed');
+
+                    timers[type] = setInterval(() => {
+                        seconds--;
+                        btn.innerText = `${seconds}s 后重发`;
+                        if (seconds <= 0) {
+                            clearInterval(timers[type]);
+                            btn.disabled = false;
+                            btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                            btn.innerText = '获取验证码';
+                        }
+                    }, 1000);
+
+                    alert('验证码已发送，请查看服务器控制台！');
+                } else {
+                    alert(res.message);
+                }
+            } catch (e) {
+                alert('网络错误，请检查后端服务');
+            }
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            const role = document.querySelector('input[name="role"]:checked').value;
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const phone = document.getElementById('phone').value;
+            const email = document.getElementById('email').value;
+            const phone_code = document.getElementById('phone_code').value;
+            const email_code = document.getElementById('email_code').value;
+            const msg = document.getElementById('msg');
+
+            try {
+                const response = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        username, password, role,
+                        phone, email, phone_code, email_code
+                    })
+                });
+                const res = await response.json();
+                if (res.status === 'success') {
+                    alert('注册成功！请前往登录页面进入系统。');
+                    window.location.href = 'login.html';
+                } else {
+                    msg.textContent = res.message;
+                    msg.classList.remove('hidden');
+                }
+            } catch (e) {
+                msg.textContent = '网络错误，请检查后端服务';
+                msg.classList.remove('hidden');
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据备份导出 - 小海洋</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-100 min-h-screen pb-20">
+    <nav class="bg-slate-900 text-white shadow-md p-4 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-lg font-bold"><i class="fas fa-database mr-2"></i>数据备份导出</h1>
+            <div class="flex gap-4 items-center">
+                <a href="admin.html" class="text-xs bg-slate-800 px-3 py-1 rounded hover:bg-slate-700">返回管理中心</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-4xl mx-auto p-4 mt-8 space-y-8">
+        <!-- 导入区域 (新增) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-6 bg-amber-50 border-b border-amber-100">
+                <h2 class="text-xl font-bold text-amber-800"><i class="fas fa-upload mr-2"></i>数据导入还原</h2>
+                <p class="text-sm text-amber-600 mt-1">上传备份的 JSON 文件，将还原系统配置、账户及业务数据。还原将覆盖当前数据库中相同 ID 的记录。</p>
+            </div>
+            <div class="p-6">
+                <div class="flex flex-col md:flex-row items-center justify-center gap-6 p-8 border-2 border-dashed border-amber-200 rounded-2xl bg-amber-50/30">
+                    <div class="text-center">
+                        <div class="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
+                            <i class="fas fa-file-import text-2xl"></i>
+                        </div>
+                        <label class="block">
+                            <span class="sr-only">选择备份文件</span>
+                            <input type="file" id="importFile" accept=".json" class="block w-full text-sm text-slate-500
+                                    file:mr-4 file:py-2 file:px-4
+                                    file:rounded-full file:border-0
+                                    file:text-sm file:font-semibold
+                                    file:bg-amber-600 file:text-white
+                                    hover:file:bg-amber-700 cursor-pointer"/>
+                        </label>
+                        <p class="text-xs text-slate-400 mt-3">支持 .json 格式的备份文件</p>
+                    </div>
+                    <button onclick="importData()" class="px-8 py-3 bg-amber-600 text-white rounded-xl font-bold shadow-md hover:bg-amber-700 transition-all active:scale-95 flex items-center justify-center gap-2">
+                        <i class="fas fa-sync-alt"></i> 开始执行一键导入
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-6 bg-slate-50 border-b">
+                <h2 class="text-xl font-bold text-slate-800">系统配置备份</h2>
+                <p class="text-sm text-slate-500 mt-1">您可以选择导出全部配置信息或单独导出某个模块的数据。备份文件将以 JSON 格式下载，方便存档或迁移。</p>
+            </div>
+
+            <div class="p-6 space-y-8">
+                <!-- 一键导出 -->
+                <div class="p-6 bg-indigo-50 rounded-2xl border border-indigo-100 flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 bg-indigo-600 text-white rounded-full flex items-center justify-center shadow-lg">
+                            <i class="fas fa-bolt text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-indigo-900">一键全量备份</h3>
+                            <p class="text-xs text-indigo-600">导出包含用户、服务、配置、订单、财务的所有设置信息</p>
+                        </div>
+                    </div>
+                    <button onclick="exportData('all')" class="w-full md:w-auto px-6 py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-md hover:bg-indigo-700 transition-all active:scale-95 flex items-center justify-center gap-2">
+                        <i class="fas fa-download"></i> 立即全量导出
+                    </button>
+                </div>
+
+                <!-- 分类导出 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-cog text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
+                                <span class="font-medium text-slate-700">系统全局及支付参数</span>
+                            </div>
+                            <button onclick="exportData('config')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
+                        </div>
+                    </div>
+
+                    <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-concierge-bell text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
+                                <span class="font-medium text-slate-700">服务项目配置</span>
+                            </div>
+                            <button onclick="exportData('services')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
+                        </div>
+                    </div>
+
+                    <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-user-shield text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
+                                <span class="font-medium text-slate-700">完整用户账户</span>
+                            </div>
+                            <button onclick="exportData('users')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
+                        </div>
+                    </div>
+
+                    <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-id-card text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
+                                <span class="font-medium text-slate-700">服务员详细档案(含余额)</span>
+                            </div>
+                            <button onclick="exportData('staff_profiles')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
+                        </div>
+                    </div>
+
+                    <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-file-invoice text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
+                                <span class="font-medium text-slate-700">历史订单流水</span>
+                            </div>
+                            <button onclick="exportData('orders')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
+                        </div>
+                    </div>
+
+                    <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-credit-card text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
+                                <span class="font-medium text-slate-700">支付交易流水</span>
+                            </div>
+                            <button onclick="exportData('payments')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
+                        </div>
+                    </div>
+
+                    <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-undo-alt text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
+                                <span class="font-medium text-slate-700">退款申请及审计日志</span>
+                            </div>
+                            <button onclick="exportData('refunds')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
+                        </div>
+                    </div>
+
+                    <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-star text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
+                                <span class="font-medium text-slate-700">用户评价记录</span>
+                            </div>
+                            <button onclick="exportData('reviews')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
+                        </div>
+                    </div>
+
+                    <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-ticket-alt text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
+                                <span class="font-medium text-slate-700">优惠券配置与领取记录</span>
+                            </div>
+                            <button onclick="exportData('coupons')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
+                        </div>
+                    </div>
+
+                    <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-key text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
+                                <span class="font-medium text-slate-700">验证码记录</span>
+                            </div>
+                            <button onclick="exportData('verification_codes')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 导出记录提示 -->
+        <div id="statusToast" class="hidden fixed bottom-8 left-1/2 -translate-x-1/2 px-6 py-3 bg-slate-800 text-white rounded-full shadow-2xl text-sm font-medium animate-bounce">
+            <i class="fas fa-check-circle mr-2 text-green-400"></i> 导出成功，文件已下载
+        </div>
+    </div>
+
+    <script>
+        async function exportData(target) {
+            try {
+                const res = await fetch(`/api/admin/export_data?target=${target}`);
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.message || '导出失败');
+                }
+
+                const result = await res.json();
+                const data = JSON.stringify(result.data, null, 4);
+                const blob = new Blob([data], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+
+                const a = document.createElement('a');
+                const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+                a.href = url;
+                a.download = `yh_backup_${target}_${timestamp}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                // 显示提示
+                const toast = document.getElementById('statusToast');
+                toast.classList.remove('hidden');
+                setTimeout(() => toast.classList.add('hidden'), 3000);
+
+            } catch (e) {
+                alert('导出出错: ' + e.message);
+            }
+        }
+
+        async function importData() {
+            const fileInput = document.getElementById('importFile');
+            if (!fileInput.files.length) {
+                alert('请先选择一个备份 JSON 文件');
+                return;
+            }
+
+            if (!confirm('警告：执行导入将覆盖数据库中 ID 相同的所有记录。此操作不可撤销，是否继续？')) {
+                return;
+            }
+
+            try {
+                const file = fileInput.files[0];
+                const text = await file.text();
+                const jsonData = JSON.parse(text);
+
+                const res = await fetch('/api/admin/import_data', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(jsonData)
+                });
+
+                const result = await res.json();
+                if (result.status === 'success') {
+                    alert('🎉 ' + result.message);
+                    location.reload();
+                } else {
+                    throw new Error(result.message || '导入失败');
+                }
+            } catch (e) {
+                alert('导入出错: ' + e.message);
+            }
+        }
+    </script>
+</body>
+</html>

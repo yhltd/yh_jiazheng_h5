@@ -12,12 +12,28 @@
         .animate-blink {
             animation: blink 1s linear infinite;
         }
+        @keyframes marquee {
+            0% { transform: translateX(100%); }
+            100% { transform: translateX(-100%); }
+        }
+        .animate-marquee {
+            animation: marquee 20s linear infinite;
+        }
+        .animate-marquee:hover {
+            animation-play-state: paused;
+        }
     </style>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
 <body class="bg-slate-100 min-h-screen pb-20">
+    <!-- 退款动态轮播提示 -->
+    <div id="refundTicker" class="hidden bg-red-600 text-white py-1 overflow-hidden whitespace-nowrap relative z-[60] border-b border-red-700 shadow-sm">
+        <div id="tickerContent" class="animate-marquee inline-block text-xs font-medium">
+            <!-- 动态内容 -->
+        </div>
+    </div>
     <nav class="bg-slate-900 text-white shadow-md p-4 sticky top-0 z-50">
         <div class="max-w-6xl mx-auto flex justify-between items-center">
             <h1 class="text-lg font-bold"><i class="fas fa-user-shield mr-2"></i>家政运营管理中心</h1>
@@ -47,6 +63,8 @@
                     </div>
                     <div class="flex gap-2 overflow-x-auto pb-2 md:pb-0 scrollbar-hide">
                         <button onclick="switchTab('staff')" id="tab-staff" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-indigo-600 text-indigo-600 bg-indigo-50 whitespace-nowrap transition-all shadow-sm">人员管理</button>
+                        <button onclick="switchTab('staff_auth')" id="tab-staff_auth" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 hover:bg-white whitespace-nowrap transition-all">认证审核</button>
+                        <button onclick="switchTab('audit_logs')" id="tab-audit_logs" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 hover:bg-white whitespace-nowrap transition-all">审计日志</button>
                         <button onclick="switchTab('analysis')" id="tab-analysis" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 hover:bg-white whitespace-nowrap transition-all">分析看板</button>
                         <button onclick="switchTab('customers')" id="tab-customers" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 hover:bg-white whitespace-nowrap transition-all">客户管理</button>
                         <button onclick="switchTab('dispatch')" id="tab-dispatch" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 hover:bg-white whitespace-nowrap transition-all">订单调度</button>
@@ -64,6 +82,7 @@
                         <button onclick="switchTab('settlement')" id="tab-settlement" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-emerald-300 hover:text-emerald-600 hover:bg-white whitespace-nowrap transition-all">薪资结算</button>
                         <button onclick="switchTab('coupons')" id="tab-coupons" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-emerald-300 hover:text-emerald-600 hover:bg-white whitespace-nowrap transition-all">优惠券管理</button>
                         <button onclick="switchTab('payment')" id="tab-payment" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-emerald-300 hover:text-emerald-600 hover:bg-white whitespace-nowrap transition-all">支付配置</button>
+                        <button onclick="switchTab('refund_requests')" id="tab-refund_requests" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-emerald-300 hover:text-emerald-600 hover:bg-white whitespace-nowrap transition-all">退款审核</button>
                     </div>
                 </div>
 
@@ -76,7 +95,7 @@
                     <div class="flex gap-2 overflow-x-auto pb-2 md:pb-0 scrollbar-hide">
                         <button onclick="switchTab('services')" id="tab-services" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:bg-white whitespace-nowrap transition-all">服务配置</button>
                         <button onclick="switchTab('config')" id="tab-config" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:bg-white whitespace-nowrap transition-all">系统设置</button>
-                        <button onclick="switchTab('backup')" id="tab-backup" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:bg-white whitespace-nowrap transition-all">数据备份</button>
+                        <button onclick="window.location.href='backup.html'" id="tab-backup" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:bg-white whitespace-nowrap transition-all">数据备份</button>
                         <button onclick="switchTab('messages')" id="tab-messages" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:bg-white whitespace-nowrap transition-all">客户咨询</button>
                     </div>
                 </div>
@@ -136,6 +155,68 @@
                 </div>
             </div>
         </div>
+
+        <!-- 1.1 服务员认证审核 -->
+        <div id="panel-staff_auth" class="tab-panel hidden space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-user-check mr-2 text-indigo-600"></i>服务员认证审核</h2>
+                    <button onclick="loadStaffAuth()" class="bg-slate-200 text-slate-600 px-3 py-1 rounded text-sm hover:bg-slate-300 transition-colors flex items-center gap-1">
+                        <i class="fas fa-sync-alt"></i> 刷新
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-500">
+                            <tr class="border-b">
+                                <th class="px-4 py-3 font-medium">姓名</th>
+                                <th class="px-4 py-3 font-medium">手机号</th>
+                                <th class="px-4 py-3 font-medium">身份证号</th>
+                                <th class="px-4 py-3 font-medium">认证资料</th>
+                                <th class="px-4 py-3 font-medium text-center">审核操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="staffAuthTable" class="divide-y divide-slate-100">
+                            <!-- JS 动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 审计日志面板 -->
+        <div id="panel-audit_logs" class="tab-panel hidden space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden max-w-6xl mx-auto">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-history mr-2 text-indigo-600"></i>系统审计日志</h2>
+                    <div class="flex gap-2">
+                        <input type="date" id="audit-start-date" class="px-2 py-1 border rounded text-xs outline-none">
+                        <input type="date" id="audit-end-date" class="px-2 py-1 border rounded text-xs outline-none">
+                        <button onclick="loadAuditLogs()" class="bg-slate-200 text-slate-600 px-3 py-1 rounded text-sm hover:bg-slate-300 transition-colors flex items-center gap-1">
+                            <i class="fas fa-sync-alt"></i> 筛选
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-500">
+                            <tr class="border-b">
+                                <th class="px-4 py-2 font-medium">时间</th>
+                                <th class="px-4 py-2 font-medium">操作员</th>
+                                <th class="px-4 py-2 font-medium">操作类型</th>
+                                <th class="px-4 py-2 font-medium">目标</th>
+                                <th class="px-4 py-2 font-medium">变更内容</th>
+                                <th class="px-4 py-2 font-medium">详情</th>
+                            </tr>
+                        </thead>
+                        <tbody id="auditLogsTable" class="divide-y divide-slate-100">
+                            <!-- JS 动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
 
         <!-- 1.1 客户信息管理 -->
         <div id="panel-customers" class="tab-panel hidden space-y-8">
@@ -297,6 +378,7 @@
                                 <th class="px-4 py-2 font-medium">优惠券</th>
                                 <th class="px-4 py-2 font-medium">状态</th>
                                 <th class="px-4 py-2 font-medium">接单员</th>
+                                <th class="px-4 py-2 font-medium text-center">操作</th>
                                 <th class="px-4 py-2 font-medium text-center">凭证</th>
                             </tr>
                         </thead>
@@ -314,6 +396,28 @@
                         <button onclick="changePage(1)" id="btn-next" class="px-3 py-1 border rounded hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">下一页</button>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- 退款弹窗 -->
+        <div id="refundModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+            <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+                <h2 class="text-xl font-bold mb-4 text-slate-800"><i class="fas fa-undo-alt mr-2 text-red-600"></i>订单退款处理</h2>
+                <form id="refundForm" class="space-y-4">
+                    <input type="hidden" id="refundOrderId">
+                    <div class="space-y-1">
+                        <label class="block text-xs text-slate-500 font-bold">退款金额 (￥)</label>
+                        <input type="number" step="0.01" id="refundAmount" required class="w-full border rounded px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-red-500" placeholder="请输入退款金额">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block text-xs text-slate-500 font-bold">退款原因</label>
+                        <textarea id="refundReason" rows="3" class="w-full border rounded px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-red-500" placeholder="请输入退款理由..."></textarea>
+                    </div>
+                    <div class="flex gap-3 mt-6">
+                        <button type="button" onclick="closeRefundModal()" class="flex-1 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium">取消</button>
+                        <button type="submit" class="flex-1 py-2 rounded-lg bg-red-600 text-white font-bold shadow-md hover:bg-red-700 transition-all active:scale-95">确认退款</button>
+                    </div>
+                </form>
             </div>
         </div>
 
@@ -586,7 +690,7 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs text-slate-500 mb-1">API 密钥 (API Key)</label>
-                                    <input type="password" data-pay-key="wechat_api_key" class="pay-config-input w-full px-3 py-2 border rounded text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <input type="text" data-pay-key="wechat_api_key" class="pay-config-input w-full px-3 py-2 border rounded text-sm outline-none focus:ring-2 focus:ring-indigo-500">
                                 </div>
                                 <div>
                                     <label class="block text-xs text-slate-500 mb-1">Notify URL (异步通知地址)</label>
@@ -603,72 +707,11 @@
             </div>
         </div>
 
-        <!-- 5. 数据备份导出 -->
-        <div id="panel-backup" class="tab-panel hidden space-y-8">
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden max-w-4xl mx-auto">
-                <div class="p-6 bg-slate-50 border-b">
-                    <h2 class="text-xl font-bold text-slate-800"><i class="fas fa-database mr-2 text-indigo-600"></i>系统配置备份</h2>
-                    <p class="text-sm text-slate-500 mt-1">您可以选择导出全部配置信息或单独导出某个模块的数据。备份文件将以 JSON 格式下载。</p>
-                </div>
-
-                <div class="p-6 space-y-8">
-                    <!-- 一键导出 -->
-                    <div class="p-6 bg-indigo-50 rounded-2xl border border-indigo-100 flex flex-col md:flex-row items-center justify-between gap-4">
-                        <div class="flex items-center gap-4">
-                            <div class="w-12 h-12 bg-indigo-600 text-white rounded-full flex items-center justify-center shadow-lg">
-                                <i class="fas fa-bolt text-xl"></i>
-                            </div>
-                            <div>
-                                <h3 class="font-bold text-indigo-900">一键全量备份</h3>
-                                <p class="text-xs text-indigo-600">导出包含人员、服务、配置、订单的所有设置信息</p>
-                            </div>
-                        </div>
-                        <button onclick="exportData('all')" class="w-full md:w-auto px-6 py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-md hover:bg-indigo-700 transition-all active:scale-95 flex items-center justify-center gap-2">
-                            <i class="fas fa-download"></i> 立即全量导出
-                        </button>
-                    </div>
-
-                    <!-- 分类导出 -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <i class="fas fa-users text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
-                                <span class="font-medium text-slate-700">人员档案数据</span>
-                            </div>
-                            <button onclick="exportData('staff')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
-                        </div>
-
-                        <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <i class="fas fa-concierge-bell text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
-                                <span class="font-medium text-slate-700">服务项目配置</span>
-                            </div>
-                            <button onclick="exportData('services')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
-                        </div>
-
-                        <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <i class="fas fa-cog text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
-                                <span class="font-medium text-slate-700">系统全局参数</span>
-                            </div>
-                            <button onclick="exportData('config')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
-                        </div>
-
-                        <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <i class="fas fa-file-invoice text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
-                                <span class="font-medium text-slate-700">历史订单流水</span>
-                            </div>
-                            <button onclick="exportData('orders')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
         </div>
 
         <!-- 6. 客户咨询中心 -->
         <div id="panel-messages" class="tab-panel hidden space-y-8">
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden h-[600px] flex flex-col">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden h-[600px] flex flex-col max-w-6xl mx-auto">
                 <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
                     <h2 class="font-bold text-slate-800"><i class="fas fa-comments mr-2 text-indigo-600"></i>客户咨询中心</h2>
                     <button onclick="loadMessageList()" class="bg-slate-200 text-slate-600 px-3 py-1 rounded text-sm hover:bg-slate-300 flex items-center gap-1">
@@ -696,6 +739,36 @@
                 </div>
             </div>
         </div>
+
+        <!-- 退款审核面板 -->
+        <div id="panel-refund_requests" class="tab-panel hidden space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden max-w-6xl mx-auto">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-undo-alt mr-2 text-red-600"></i>待审核退款申请</h2>
+                    <button onclick="loadRefundRequests()" class="bg-slate-200 text-slate-600 px-3 py-1 rounded text-sm hover:bg-slate-300 transition-colors flex items-center gap-1">
+                        <i class="fas fa-sync-alt"></i> 刷新
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-500">
+                            <tr class="border-b">
+                                <th class="px-4 py-2 font-medium">申请时间</th>
+                                <th class="px-4 py-2 font-medium">客户</th>
+                                <th class="px-4 py-2 font-medium">订单单号</th>
+                                <th class="px-4 py-2 font-medium">申请金额</th>
+                                <th class="px-4 py-2 font-medium">退款原因</th>
+                                <th class="px-4 py-2 font-medium text-center">审核操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="refundRequestsTable" class="divide-y divide-slate-100">
+                            <!-- JS 动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
     </div>
 
     <!-- 指派人员弹窗 -->
@@ -749,7 +822,27 @@
         </div>
     </div>
 
-    <!-- 客户管理弹窗 -->
+    <!-- 退款弹窗 -->
+    <div id="refundModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <h2 class="text-xl font-bold mb-4 text-slate-800"><i class="fas fa-undo-alt mr-2 text-red-600"></i>订单退款处理</h2>
+            <form id="refundForm" class="space-y-4">
+                <input type="hidden" id="refundOrderId">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">退款金额 (￥)</label>
+                    <input type="number" step="0.01" id="refundAmount" required class="w-full border rounded px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-red-500" placeholder="请输入退款金额">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">退款原因</label>
+                    <textarea id="refundReason" rows="3" class="w-full border rounded px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-red-500" placeholder="请输入退款理由..."></textarea>
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button type="button" onclick="closeRefundModal()" class="flex-1 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium">取消</button>
+                    <button type="submit" class="flex-1 py-2 rounded-lg bg-red-600 text-white font-bold shadow-md hover:bg-red-700">确认退款</button>
+                </div>
+            </form>
+        </div>
+    </div>
     <div id="customerModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
         <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl">
             <h2 id="customerModalTitle" class="text-xl font-bold mb-4 text-slate-800">新增客户账号</h2>
@@ -864,8 +957,11 @@
             try {
                 const userRes = await fetch('/api/profile');
                 const userData = await userRes.json();
-                document.getElementById('userName').innerText = `管理员: ${userData.username}`;
+                const displayUserName = userData.user ? (userData.user.nickname || userData.user.username) : (userData.nickname || userData.username || '管理员');
+                document.getElementById('userName').innerText = `管理员: ${displayUserName}`;
 
+                // 启动退款动态轮播轮询
+                startRefundTickerPolling();
                 // 启动消息未读数轮询
                 startAdminMessagePolling();
 
@@ -885,7 +981,31 @@
                 loadPaymentConfig();
                 loadMessageList();
                 loadAnalysisChart();
+                loadRefundRequests();
+                loadAuditLogs();
             } catch (e) { console.error('Init error:', e); }
+        }
+
+        function startRefundTickerPolling() {
+            updateRefundTicker();
+            setInterval(updateRefundTicker, 10000);
+        }
+
+        async function updateRefundTicker() {
+            try {
+                const res = await fetch('/api/admin/refund_requests?t=' + Date.now());
+                const data = await res.json();
+                const ticker = document.getElementById('refundTicker');
+                const content = document.getElementById('tickerContent');
+
+                if (data && data.length > 0) {
+                    const messages = data.map(r => `【退款申请】客户: ${r.customer_name} | 金额: ￥${r.amount.toFixed(2)} | 原因: ${r.reason || '未填写'}`).join(' &nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp; ');
+                    content.innerHTML = `<i class="fas fa-exclamation-circle mr-2"></i> ${messages} <i class="fas fa-exclamation-circle ml-2"></i>`;
+                    ticker.classList.remove('hidden');
+                } else {
+                    ticker.classList.add('hidden');
+                }
+            } catch (e) { console.error('Refund ticker error:', e); }
         }
 
         function startAdminMessagePolling() {
@@ -975,9 +1095,19 @@
                         '未知': 'bg-red-100 text-red-700 border-red-200'
                     }[statusText] || 'bg-slate-100 text-slate-600 border-slate-200';
 
+                    // 认证标识
+                    let authBadge = '';
+                    if (s.auth_status === 'approved') {
+                        authBadge = '<span class="ml-2 bg-emerald-100 text-emerald-700 text-[10px] px-1.5 py-0.5 rounded border border-emerald-200"><i class="fas fa-check-circle"></i> 已认证</span>';
+                    } else if (s.auth_status === 'pending') {
+                        authBadge = '<span class="ml-2 bg-amber-100 text-amber-700 text-[10px] px-1.5 py-0.5 rounded border border-amber-200">审核中</span>';
+                    } else if (s.auth_status === 'rejected') {
+                        authBadge = '<span class="ml-2 bg-red-100 text-red-700 text-[10px] px-1.5 py-0.5 rounded border border-red-200">认证被退回</span>';
+                    }
+
                     return `
                     <tr class="hover:bg-slate-50">
-                        <td class="px-4 py-3 font-medium">${s.username}</td>
+                        <td class="px-4 py-3 font-medium">${s.username}${authBadge}</td>
                         <td class="px-4 py-3">
                             ${skillsTags}
                         </td>
@@ -992,6 +1122,10 @@
                         </td>
                         <td class="px-4 py-3 font-mono text-xs">￥${balanceText}</td>
                         <td class="px-4 py-3 text-center">
+                            ${s.auth_status === 'approved' ?
+                                `<button onclick="revokeStaffAuth(${s.user_id})" class="text-amber-600 hover:text-amber-800 text-xs font-bold mr-3" title="退回认证"><i class="fas fa-undo"></i> 退回</button>` :
+                                ''
+                            }
                             <button onclick="openStaffEditModal(${s.user_id}, '${s.username}', '${(s.skills || '').replace(/'/g, "\\'")}', '${(s.certs || '').replace(/'/g, "\\'")}', '${(s.password || '').replace(/'/g, "\\'")}')" class="text-indigo-600 hover:text-indigo-800 text-xs font-bold mr-3">编辑</button>
                             <button onclick="deleteStaff(${s.user_id})" class="text-red-600 hover:text-red-800 text-xs font-bold">删除</button>
                         </td>
@@ -999,6 +1133,147 @@
                 }).join('') || '<tr><td colspan="6" class="p-4 text-center text-slate-400">暂无服务员数据</td></tr>';
             } catch (e) { console.error('Load staff error:', e); }
         }
+
+        async function loadStaffAuth() {
+            try {
+                const res = await fetch('/api/admin/staff/pending?t=' + Date.now());
+                const data = await res.json();
+                const table = document.getElementById('staffAuthTable');
+
+                table.innerHTML = data.map(s => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-medium">${s.username}</td>
+                        <td class="px-4 py-3 text-xs">${s.phone || '--'}</td>
+                        <td class="px-4 py-3 font-mono text-xs">${s.id_card || '--'}</td>
+                        <td class="px-4 py-3">
+                            <div class="flex gap-2">
+                                <a href="/${s.id_front_img}" target="_blank" class="text-indigo-600 hover:text-indigo-800 text-[10px] font-bold underline">正面</a>
+                                <a href="/${s.id_back_img}" target="_blank" class="text-indigo-600 hover:text-indigo-800 text-[10px] font-bold underline">背面</a>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <div class="flex justify-center gap-2">
+                                <button onclick="reviewStaffAuth(${s.user_id}, 'approve')" class="px-3 py-1 bg-emerald-500 text-white rounded text-xs font-bold hover:bg-emerald-600 transition-colors">通过</button>
+                                <button onclick="reviewStaffAuth(${s.user_id}, 'reject')" class="px-3 py-1 bg-slate-400 text-white rounded text-xs font-bold hover:bg-slate-500 transition-colors">拒绝</button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td colspan="5" class="p-4 text-center text-slate-400">暂无待审核认证资料</td></tr>';
+            } catch (e) { console.error('Load staff auth error:', e); }
+        }
+
+        async function reviewStaffAuth(userId, action) {
+            if (action === 'reject') {
+                const reason = prompt('请输入退回理由:');
+                if (reason === null) return; // 用户取消
+                if (!reason.trim()) {
+                    alert('拒绝认证必须填写退回理由');
+                    return;
+                }
+                var reviewData = { user_id: userId, action: action, reason: reason };
+            } else {
+                var reviewData = { user_id: userId, action: action };
+            }
+
+            if (!confirm(`确定要${action === 'approve' ? '通过' : '退回'}该服务员的认证申请吗？`)) return;
+            try {
+                const res = await fetch('/api/admin/staff/auth_review', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(reviewData)
+                });
+                const result = await res.json();
+                if (res.ok) {
+                    alert(`审核${action === 'approve' ? '通过' : '退回'}成功！`);
+                    loadStaffAuth();
+                } else {
+                    alert('审核失败: ' + (result.message || '未知错误'));
+                }
+            } catch (e) { alert('网络错误'); }
+        }
+
+        async function revokeStaffAuth(userId) {
+            const reason = prompt('请输入强制退回认证的理由 (该理由将显示给服务员):');
+            if (reason === null) return; // 用户取消
+            if (!reason || !reason.trim()) {
+                alert('退回认证必须填写理由');
+                return;
+            }
+
+            if (!confirm('确定要强制退回该服务员的已认证状态吗？服务员将需要重新提交资料。')) return;
+
+            try {
+                const res = await fetch('/api/admin/user/revoke_auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_id: userId,
+                        reason: reason
+                    })
+                });
+                const result = await res.json();
+                if (res.ok) {
+                    alert('认证已成功退回！');
+                    window.location.reload();
+                } else {
+                    alert('操作失败: ' + (result.message || '未知错误'));
+                }
+            } catch (e) { alert('网络错误'); }
+        }
+
+        async function revokeCustomerAuth(userId) {
+            const reason = prompt('请输入强制退回认证的理由 (该理由将显示给客户):');
+            if (reason === null) return; // 用户取消
+            if (!reason || !reason.trim()) {
+                alert('退回认证必须填写理由');
+                return;
+            }
+
+            if (!confirm('确定要强制退回该客户的已认证状态吗？客户将需要重新提交资料。')) return;
+
+            try {
+                const res = await fetch('/api/admin/user/revoke_auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_id: userId,
+                        reason: reason
+                    })
+                });
+                const result = await res.json();
+                if (res.ok) {
+                    alert('认证已成功退回！');
+                    window.location.reload();
+                } else {
+                    alert('操作失败: ' + (result.message || '未知错误'));
+                }
+            } catch (e) { alert('网络错误'); }
+        }
+
+        async function loadAuditLogs() {
+            try {
+                const start = document.getElementById('audit-start-date').value;
+                const end = document.getElementById('audit-end-date').value;
+                const url = `/api/admin/audit_logs?start_date=${start}&end_date=${end}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                const table = document.getElementById('auditLogsTable');
+
+                table.innerHTML = data.map(l => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-2 text-xs text-slate-500">${l.created_at}</td>
+                        <td class="px-4 py-2 font-medium">${l.admin_name}</td>
+                        <td class="px-4 py-2">
+                            <span class="bg-slate-100 text-slate-600 text-[10px] px-2 py-0.5 rounded-full border border-slate-200">${l.action}</span>
+                        </td>
+                        <td class="px-4 py-2 text-xs">${l.target_type}: ${l.target_id}</td>
+                        <td class="px-4 py-2 text-xs font-mono text-slate-500">${l.old_value || '--'} &rarr; ${l.new_value || '--'}</td>
+                        <td class="px-4 py-2 text-xs text-slate-600">${l.details || '--'}</td>
+                    </tr>
+                `).join('') || '<tr><td colspan="6" class="p-4 text-center text-slate-400">暂无审计日志</td></tr>';
+            } catch (e) { console.error('Load audit logs error:', e); }
+        }
+
 
         async function loadCustomers() {
             try {
@@ -1009,10 +1284,11 @@
                 table.innerHTML = data.map(c => `
                     <tr class="hover:bg-slate-50">
                         <td class="px-4 py-3 font-mono text-xs">${c.id}</td>
-                        <td class="px-4 py-3 font-medium">${c.username}</td>
+                        <td class="px-4 py-3 font-medium">${c.username}${c.auth_status === 'approved' ? '<span class="ml-2 bg-emerald-100 text-emerald-700 text-[10px] px-1.5 py-0.5 rounded border border-emerald-200"><i class="fas fa-check-circle"></i> 已认证</span>' : (c.auth_status === 'pending' ? '<span class="ml-2 bg-amber-100 text-amber-700 text-[10px] px-1.5 py-0.5 rounded border border-amber-200">审核中</span>' : (c.auth_status === 'rejected' ? '<span class="ml-2 bg-red-100 text-red-700 text-[10px] px-1.5 py-0.5 rounded border border-red-200">认证被退回</span>' : ''))}</td>
                         <td class="px-4 py-3 text-xs">${c.company_name || '未绑定'}</td>
                         <td class="px-4 py-3 text-xs">${c.expiry_date || '永久'}</td>
                         <td class="px-4 py-3 text-center">
+                            ${c.auth_status === 'approved' ? `<button onclick="revokeCustomerAuth(${c.id})" class="text-amber-600 hover:text-amber-800 text-xs font-bold mr-3" title="退回认证"><i class="fas fa-undo"></i> 退回</button>` : ''}
                             <button onclick="openCustomerEditModal(${c.id}, '${c.username}', ${c.company_id}, '${c.expiry_date || ''}', '${(c.password || '').replace(/'/g, "\\'")}')" class="text-indigo-600 hover:text-indigo-800 text-xs font-bold mr-3">编辑</button>
                             <button onclick="deleteCustomer(${c.id})" class="text-red-600 hover:text-red-800 text-xs font-bold">删除</button>
                         </td>
@@ -1281,6 +1557,103 @@
                 document.getElementById('analysisLegend').innerHTML = '<div class="text-center text-red-400 py-10">数据加载失败</div>';
             }
         }
+
+        // --- 退款审核逻辑 ---
+        async function loadRefundRequests() {
+            try {
+                const res = await fetch('/api/admin/refund_requests?t=' + Date.now());
+                const data = await res.json();
+                const table = document.getElementById('refundRequestsTable');
+
+                table.innerHTML = data.map(r => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 text-xs">${r.created_at}</td>
+                        <td class="px-4 py-3 font-medium">${r.customer_name}</td>
+                        <td class="px-4 py-3 font-mono text-xs">#${r.order_id}</td>
+                        <td class="px-4 py-3 font-mono text-xs font-bold text-red-600">￥${r.amount.toFixed(2)}</td>
+                        <td class="px-4 py-3 text-xs text-slate-600">${r.reason || '未填写原因'}</td>
+                        <td class="px-4 py-3 text-center">
+                            <div class="flex justify-center gap-2">
+                                <button onclick="reviewRefund(${r.id}, 'approve')" class="px-3 py-1 bg-emerald-500 text-white rounded text-xs font-bold hover:bg-emerald-600 transition-colors">通过</button>
+                                <button onclick="reviewRefund(${r.id}, 'reject')" class="px-3 py-1 bg-slate-400 text-white rounded text-xs font-bold hover:bg-slate-500 transition-colors">拒绝</button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td colspan="6" class="p-4 text-center text-slate-400">暂无待审核退款申请</td></tr>';
+            } catch (e) { console.error('Load refund requests error:', e); }
+        }
+
+        async function reviewRefund(requestId, action) {
+            // action: 'approve' or 'reject'
+            if (!confirm(`确定要${action === 'approve' ? '通过' : '拒绝'}该退款申请吗？`)) return;
+            try {
+                const res = await fetch('/api/admin/refund_requests/review', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        request_id: requestId,
+                        action: action
+                    })
+                });
+                const result = await res.json();
+                if (res.ok) {
+                    alert(`审核${action === 'approve' ? '通过' : '拒绝'}成功！`);
+                    loadRefundRequests();
+                    loadAllOrders();
+                } else {
+                    alert('审核失败: ' + (result.message || '未知错误'));
+                }
+            } catch (e) { alert('网络错误'); }
+        }
+
+        // --- 退款处理逻辑 (管理员直接退款) ---
+        function openRefundModal(orderId, amount) {
+            document.getElementById('refundOrderId').value = orderId;
+            document.getElementById('refundAmount').value = amount;
+            document.getElementById('refundReason').value = '';
+            document.getElementById('refundModal').classList.remove('hidden');
+        }
+
+        function closeRefundModal() {
+            document.getElementById('refundModal').classList.add('hidden');
+        }
+
+        document.getElementById('refundForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const orderId = document.getElementById('refundOrderId').value;
+            const amount = document.getElementById('refundAmount').value;
+            const reason = document.getElementById('refundReason').value;
+
+            if (!orderId || !amount) {
+                alert('请填写退款金额');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/admin/orders/refund', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        order_id: parseInt(orderId),
+                        amount: parseFloat(amount),
+                        reason: reason
+                    })
+                });
+
+                const result = await res.json();
+                if (res.ok) {
+                    alert('退款处理成功！已更新订单状态并结算佣金。');
+                    closeRefundModal();
+                    loadAllOrders();
+                    loadDispatchOrders();
+                } else {
+                    alert('退款失败: ' + (result.message || '未知错误'));
+                }
+            } catch (e) {
+                console.error('Refund error:', e);
+                alert('网络错误，请稍后重试');
+            }
+        };
 
         document.getElementById('configForm').onsubmit = async function(e) {
             e.preventDefault();
@@ -1578,7 +1951,10 @@
                             </td>
                             <td class="px-4 py-3 text-sm font-medium text-slate-700">${o.staff_name || '--'}</td>
                             <td class="px-4 py-3 text-center">
-                                ${o.status === '待接单' ? `<button onclick="assignOrder(${o.id})" class="bg-indigo-100 text-indigo-600 px-2 py-1 rounded text-xs font-bold hover:bg-indigo-200">指派</button>` : `<button onclick="assignOrder(${o.id})" class="bg-amber-100 text-amber-600 px-2 py-1 rounded text-xs font-bold hover:bg-amber-200">改派</button>`}
+                                <div class="flex justify-center gap-2">
+                                    ${o.status === '待接单' ? `<button onclick="assignOrder(${o.id})" class="bg-indigo-100 text-indigo-600 px-2 py-1 rounded text-xs font-bold hover:bg-indigo-200">指派</button>` : `<button onclick="assignOrder(${o.id})" class="bg-amber-100 text-amber-600 px-2 py-1 rounded text-xs font-bold hover:bg-amber-200">改派</button>`}
+                                    ${(o.status === '待接单' || o.status === '已完成' || o.status === '服务中') ? `<button onclick="openRefundModal(${o.id}, ${o.actual_amount || o.total_price})" class="bg-red-50 text-red-600 px-2 py-1 rounded text-xs font-bold hover:bg-red-100">退款</button>` : ''}
+                                </div>
                             </td>
                         </tr>`;
                 }).join('') || '<tr><td colspan="7" class="p-4 text-center text-slate-400">暂无待调度订单</td></tr>';
@@ -1693,6 +2069,7 @@
                         <td class="px-4 py-3 text-sm font-medium text-slate-700">${o.staff_name || '--'}</td>
                         <td class="px-4 py-3 text-center">
                             <div class="flex justify-center gap-2">
+                                ${(o.status === '待接单' || o.status === '已完成') ? `<button onclick="openRefundModal(${o.id}, ${o.actual_amount || o.total_price})" class="bg-red-50 text-red-600 px-2 py-1 rounded text-xs font-bold hover:bg-red-100 mr-2">退款</button>` : ''}
                                 ${o.photo_before ? `<a href="/uploads/${o.photo_before}" target="_blank" class="w-10 h-10 rounded border overflow-hidden hover:opacity-80 transition-opacity" title="服务前"><img src="/uploads/${o.photo_before}" class="w-full h-full object-cover"></a>` : ''}
                                 ${o.photo_after ? `<a href="/uploads/${o.photo_after}" target="_blank" class="w-10 h-10 rounded border overflow-hidden hover:opacity-80 transition-opacity" title="服务后"><img src="/uploads/${o.photo_after}" class="w-full h-full object-cover"></a>` : ''}
                                 ${!o.photo_before && !o.photo_after ? '<span class="text-slate-300 text-xs">无照片</span>' : ''}

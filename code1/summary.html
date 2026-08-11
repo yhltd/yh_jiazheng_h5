@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>营收统计 - 小海洋</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-50 min-h-screen pb-20">
+    <nav class="bg-slate-900 text-white shadow-md p-4 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-lg font-bold"><i class="fas fa-chart-line mr-2"></i>家政营收看板</h1>
+            <div class="flex gap-4 items-center">
+                <a href="admin.html" class="text-xs bg-slate-800 px-3 py-1 rounded hover:bg-slate-700">管理中心</a>
+                <button onclick="window.location.href='/api/logout'" class="text-xs bg-red-600 hover:bg-red-700 px-2 py-1 rounded">退出</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-6xl mx-auto p-4 mt-6 space-y-6">
+        <!-- 筛选区域 -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap gap-4 items-end justify-between">
+            <div class="flex flex-wrap gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 mb-1">开始日期</label>
+                    <input type="date" id="startDate" class="text-sm border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 border-slate-200">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 mb-1">结束日期</label>
+                    <input type="date" id="endDate" class="text-sm border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 border-slate-200">
+                </div>
+            </div>
+            <button onclick="init()" class="bg-indigo-600 text-white px-6 py-2 rounded-lg text-sm font-bold hover:bg-indigo-700 transition-colors shadow-sm">
+                <i class="fas fa-sync-alt mr-2"></i>更新数据
+            </button>
+        </div>
+
+        <!-- 核心指标卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center">
+                        <i class="fas fa-coins text-xl"></i>
+                    </div>
+                    <span class="text-xs text-slate-400">实时更新</span>
+                </div>
+                <p class="text-sm text-slate-500 font-medium">总营业额</p>
+                <h3 class="text-3xl font-bold text-slate-800" id="statTotalRevenue">￥0.00</h3>
+            </div>
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center">
+                        <i class="fas fa-shopping-cart text-xl"></i>
+                    </div>
+                    <span class="text-xs text-slate-400">累计单量</span>
+                </div>
+                <p class="text-sm text-slate-500 font-medium">完成订单数</p>
+                <h3 class="text-3xl font-bold text-slate-800" id="statTotalOrders">0</h3>
+            </div>
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="w-12 h-12 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center">
+                        <i class="fas fa-wallet text-xl"></i>
+                    </div>
+                    <span class="text-xs text-slate-400">预估佣金支出</span>
+                </div>
+                <p class="text-sm text-slate-500 font-medium">已结算总额</p>
+                <h3 class="text-3xl font-bold text-slate-800" id="statTotalCommission">￥0.00</h3>
+            </div>
+        </div>
+
+        <!-- 需求分析表 -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 bg-slate-50 border-b">
+                <h2 class="font-bold text-slate-800"><i class="fas fa-poll mr-2 text-indigo-600"></i>热门服务需求分析</h2>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 text-slate-500">
+                        <tr>
+                            <th class="px-6 py-3 border-b font-medium">服务类别</th>
+                            <th class="px-6 py-3 border-b font-medium">项目名称</th>
+                            <th class="px-6 py-3 border-b font-medium text-center">订单量</th>
+                            <th class="px-6 py-3 border-b font-medium text-right">总营收</th>
+                            <th class="px-6 py-3 border-b font-medium text-center">需求热度</th>
+                        </tr>
+                    </thead>
+                    <tbody id="demandTable" class="divide-y divide-slate-100">
+                        <!-- 由 JS 动态生成 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function init() {
+            const start = document.getElementById('startDate').value;
+            const end = document.getElementById('endDate').value;
+            try {
+                const res = await fetch(`/api/admin/stats?start_date=${start}&end_date=${end}`);
+                const data = await res.json();
+
+                document.getElementById('statTotalRevenue').innerText = `￥${data.total_revenue.toFixed(2)}`;
+                document.getElementById('statTotalOrders').innerText = data.total_orders;
+                document.getElementById('statTotalCommission').innerText = `￥${data.total_commission.toFixed(2)}`;
+
+                loadDemandAnalysis();
+            } catch (e) { console.error('Stats load error:', e); }
+        }
+
+        async function loadDemandAnalysis() {
+            const start = document.getElementById('startDate').value;
+            const end = document.getElementById('endDate').value;
+            try {
+                const res = await fetch(`/api/admin/demand_analysis?start_date=${start}&end_date=${end}`);
+                const data = await res.json();
+                const table = document.getElementById('demandTable');
+
+                table.innerHTML = data.map(item => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-6 py-4 font-medium">${item.category}</td>
+                        <td class="px-6 py-4">${item.name}</td>
+                        <td class="px-6 py-4 text-center">${item.order_count}</td>
+                        <td class="px-6 py-4 text-right font-mono">￥${item.revenue.toFixed(2)}</td>
+                        <td class="px-6 py-4 text-center">
+                            <div class="w-full bg-slate-200 rounded-full h-2 max-w-[100px] mx-auto">
+                                <div class="bg-indigo-600 h-2 rounded-full" style="width: ${item.heat}%"></div>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td colspan="5" class="p-10 text-center text-slate-400">暂无数据</td></tr>';
+            } catch (e) { console.error('Demand load error:', e); }
+        }
+
+        // 页面加载时初始化日期并运行
+        window.onload = () => {
+            const now = new Date();
+            const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+            const lastDay = new Date().toISOString().split('T')[0];
+            document.getElementById('startDate').value = firstDay;
+            document.getElementById('endDate').value = lastDay;
+            init();
+        };
+    </script>
+</body>
+</html>

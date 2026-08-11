@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - 进销存管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-50 min-h-screen pb-20">
+    <nav class="bg-indigo-600 text-white shadow-md p-4 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-lg font-bold">
+                <i class="fas fa-user-circle mr-2"></i>个人中心
+            </h1>
+            <button onclick="window.location.href='customer_home.html'" class="text-sm bg-blue-800 hover:bg-blue-700 px-3 py-1 rounded border border-blue-700 transition-colors">
+                <i class="fas fa-arrow-left mr-1"></i>返回首页
+            </button>
+        </div>
+    </nav>
+
+    <div class="max-w-2xl mx-auto p-4 mt-0">
+        <!-- 个人视觉头部 -->
+        <div class="relative h-48 rounded-b-3xl overflow-hidden shadow-md mb-6">
+            <img src="https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=800&q=80" class="w-full h-full object-cover" alt="背景">
+            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-blue-900/60"></div>
+            <div class="absolute bottom-6 left-6 flex items-end gap-4">
+                <div class="relative group cursor-pointer" onclick="document.getElementById('avatarInput').click()">
+                    <img id="userAvatar" src="https://images.unsplash.com/photo-1472099645785-56588564b72a?auto=format&fit=crop&w=150&q=80" class="w-20 h-20 rounded-full border-4 border-white shadow-lg object-cover transition-all group-hover:opacity-80" alt="头像">
+                    <div id="avatarOverlay" class="hidden absolute inset-0 bg-black/40 rounded-full flex items-center justify-center text-white text-xs font-bold transition-all">
+                        <i class="fas fa-camera"></i>
+                    </div>
+                    <input type="file" id="avatarInput" class="hidden" accept="image/*" onchange="handleAvatarUpload(this)">
+                    <div class="absolute bottom-0 right-0 w-5 h-5 bg-green-500 border-2 border-white rounded-full"></div>
+                </div>
+                <div class="text-white mb-2">
+                    <div class="flex items-center gap-2">
+                        <h2 id="userName" class="text-xl font-bold">加载中...</h2>
+                        <button id="editProfileBtn" onclick="document.getElementById('avatarInput').click()" class="text-xs bg-white/20 hover:bg-white/30 px-2 py-0.5 rounded backdrop-blur-sm transition-all">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                    </div>
+                    <span id="userRoleTag" class="text-xs bg-blue-500/80 px-2 py-0.5 rounded-full backdrop-blur-sm">加载中...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 快捷功能区 -->
+        <div id="quickActions" class="relative z-[100] grid grid-cols-4 gap-4 mb-6">
+            <a href="customer_summary.html" class="flex flex-col items-center gap-2">
+                <div class="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-blue-600 border border-slate-100">
+                    <i class="fas fa-wallet text-lg"></i>
+                </div>
+                <span class="text-xs text-slate-600 font-medium">我的资产</span>
+            </a>
+            <a href="order_detail.html" class="flex flex-col items-center gap-2">
+                <div class="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-blue-600 border border-slate-100">
+                    <i class="fas fa-receipt text-lg"></i>
+                </div>
+                <span class="text-xs text-slate-600 font-medium">我的订单</span>
+            </a>
+            <button onclick="openCouponModal()" class="flex flex-col items-center gap-2 cursor-pointer bg-transparent border-none p-0 outline-none relative z-[110]" style="pointer-events: auto !important;">
+                <i class="fas fa-ticket-alt text-lg w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-blue-600 border border-slate-100"></i>
+                <span class="text-xs text-slate-600 font-medium">优惠券</span>
+            </button>
+            <div onclick="window.location.href='customer_home.html#chat'" class="flex flex-col items-center gap-2 cursor-pointer">
+                <div class="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-blue-600 border border-slate-100">
+                    <i class="fas fa-headset text-lg"></i>
+                </div>
+                <span class="text-xs text-slate-600 font-medium">在线客服</span>
+            </div>
+        </div>
+
+        </div>
+
+        <!-- 优惠券模态框 -->
+        <div id="couponModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div class="bg-white rounded-3xl w-full max-w-sm shadow-2xl overflow-hidden">
+                <div class="bg-blue-900 p-6 text-white flex justify-between items-center">
+                    <h3 class="text-lg font-bold">优惠券中心</h3>
+                    <button onclick="closeCouponModal()" class="text-blue-200 hover:text-white"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="p-6 space-y-6">
+                    <!-- 领取区域 -->
+                    <div class="bg-blue-50 p-4 rounded-2xl border border-blue-100 space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold text-blue-600 mb-2 uppercase">输入代码领取</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="couponCode" placeholder="输入优惠券代码" class="flex-1 px-4 py-2 rounded-xl border border-blue-200 outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                                <button onclick="claimCoupon()" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-all">领取</button>
+                            </div>
+                        </div>
+                        <div class="pt-2 border-t border-blue-200">
+                            <label class="block text-xs font-bold text-blue-600 mb-2 uppercase">优惠券大厅</label>
+                            <div id="availableCouponsList" class="space-y-2 max-h-40 overflow-y-auto pr-1">
+                                <!-- 可领取券项由 JS 生成 -->
+                                <div class="text-center py-2 text-slate-400 text-[11px]">加载中...</div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- 券列表 -->
+                    <div class="space-y-4">
+                        <label class="block text-xs font-bold text-slate-400 mb-3 uppercase">我的可用券</label>
+                        <div id="couponList" class="space-y-3 max-h-60 overflow-y-auto pr-1">
+                            <!-- 券项由 JS 生成 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 账户信息卡片 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
+            <div class="bg-slate-50 px-6 py-3 border-b border-slate-200 flex justify-between items-center">
+                <h2 class="text-sm font-bold text-slate-700">账户信息</h2>
+                <button onclick="toggleEditProfile()" class="text-xs text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1 transition-colors">
+                    <i class="fas fa-edit"></i> 编辑资料
+                </button>
+            </div>
+            <div id="profileDisplay" class="p-6 space-y-4">
+                <div class="flex justify-between items-center py-2">
+                    <span class="text-slate-500 text-sm">昵称</span>
+                    <span id="displayNickname" class="font-medium text-slate-800 text-sm">加载中...</span>
+                </div>
+                <div class="flex justify-between items-center py-2 border-t border-slate-50">
+                    <span class="text-slate-500 text-sm">手机号</span>
+                    <span id="displayPhone" class="font-medium text-slate-800 text-sm">加载中...</span>
+                </div>
+                <div class="flex justify-between items-center py-2 border-t border-slate-50">
+                    <span class="text-slate-500 text-sm">电子邮箱</span>
+                    <span id="displayEmail" class="font-medium text-slate-800 text-sm">加载中...</span>
+                </div>
+                <div class="flex justify-between items-center py-2 border-t border-slate-50">
+                    <span class="text-slate-500 text-sm">服务地址</span>
+                    <span id="displayAddress" class="font-medium text-slate-800 text-sm">加载中...</span>
+                </div>
+                <div class="flex justify-between items-center py-2 border-t border-slate-50">
+                    <span class="text-slate-500 text-sm">所属公司</span>
+                    <span id="userCompany" class="font-medium text-slate-800 text-sm">加载中...</span>
+                </div>
+                <div class="flex justify-between items-center py-2 border-t border-slate-50">
+                    <span class="text-slate-500 text-sm">账号到期日</span>
+                    <span id="userExpiry" class="font-medium text-slate-800 text-sm">加载中...</span>
+                </div>
+            </div>
+            <div id="profileEdit" class="hidden p-6 space-y-4">
+                <div class="space-y-4">
+                    <div class="space-y-4">
+                        <label class="block text-[10px] font-bold text-slate-400 mb-1 uppercase">用户昵称</label>
+                        <input type="text" id="editNickname" class="w-full border rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none border-slate-200" placeholder="请输入昵称">
+                    </div>
+                    <div class="space-y-4">
+                        <label class="block text-[10px] font-bold text-slate-400 mb-1 uppercase">手机号</label>
+                        <input type="text" id="editPhone" class="w-full border rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none border-slate-200" placeholder="请输入手机号">
+                    </div>
+                    <div class="space-y-4">
+                        <label class="block text-[10px] font-bold text-slate-400 mb-1 uppercase">电子邮箱</label>
+                        <input type="email" id="editEmail" class="w-full border rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none border-slate-200" placeholder="请输入邮箱">
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                        <label class="block text-[10px] font-bold text-slate-400 mb-1 uppercase">服务地址</label>
+                        <div class="flex flex-wrap gap-2 mb-2">
+                            <select id="editProvince" onchange="updateEditCity()" class="flex-1 min-w-[80px] px-2 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white border-slate-200" placeholder="省">
+                                <option value="">省</option>
+                            </select>
+                            <select id="editCity" onchange="updateEditDistrict()" class="flex-1 min-w-[80px] px-2 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white border-slate-200">
+                                <option value="">市</option>
+                            </select>
+                            <select id="editDistrict" class="flex-1 min-w-[120px] px-2 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white border-slate-200">
+                                <option value="">区/县</option>
+                            </select>
+                        </div>
+                        <input type="text" id="editAddressDetail" class="w-full border rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none border-slate-200" placeholder="请输入详细服务地址">
+                    </div>
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button onclick="toggleEditProfile()" class="flex-1 py-2 bg-slate-100 text-slate-600 rounded-xl text-sm font-bold hover:bg-slate-200 transition-all">取消</button>
+                    <button onclick="saveProfile()" class="flex-1 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-all shadow-sm">保存修改</button>
+                </div>
+            </div>
+            <div class="flex justify-end px-6 pb-6">
+                <a href="/api/logout" class="text-red-500 hover:text-red-700 text-xs font-bold flex items-center gap-1 transition-colors">
+                    <i class="fas fa-sign-out-alt"></i> 退出登录
+                </a>
+            </div>
+        </div>
+
+        <!-- 安全设置 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
+            <div onclick="toggleSecuritySettings()" class="bg-slate-50 px-6 py-3 border-b border-slate-200 flex justify-between items-center cursor-pointer hover:bg-slate-100 transition-colors">
+                <h2 class="text-sm font-bold text-slate-700 flex items-center">
+                    <i class="fas fa-shield-alt mr-2 text-slate-400 text-xs"></i>安全设置
+                </h2>
+                <i id="securityChevron" class="fas fa-chevron-down text-slate-400 text-xs transition-transform duration-300"></i>
+            </div>
+            <div id="securityContent" class="hidden p-6 transition-all duration-300">
+                <p class="text-xs text-slate-500 mb-4">定期更新密码以保证您的账户安全</p>
+                <form id="pwdForm" class="space-y-4">
+                    <div class="space-y-3">
+                        <div class="relative">
+                            <label class="text-[10px] font-bold text-slate-400 absolute left-3 top-1 uppercase">当前密码</label>
+                            <div class="relative mt-4">
+                                <i class="fas fa-lock absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                                <input type="password" id="oldPassword" class="w-full border rounded-xl pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none border-slate-200" placeholder="请输入当前密码">
+                            </div>
+                        </div>
+                        <div class="relative">
+                            <label class="text-[10px] font-bold text-slate-400 absolute left-3 top-1 uppercase">新密码</label>
+                            <div class="relative mt-4">
+                                <i class="fas fa-key absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                                <input type="password" id="newPassword" class="w-full border rounded-xl pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none border-slate-200" placeholder="请输入新密码">
+                            </div>
+                        </div>
+                        <div class="relative">
+                            <label class="text-[10px] font-bold text-slate-400 absolute left-3 top-1 uppercase">确认新密码</label>
+                            <div class="relative mt-4">
+                                <i class="fas fa-check-circle absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                                <input type="password" id="confirmPassword" class="w-full border rounded-xl pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none border-slate-200" placeholder="请再次输入新密码">
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl text-sm font-bold transition-all shadow-md active:scale-[0.98]">
+                        更新账户密码
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <footer class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around py-3 text-slate-400">
+        <div id="navFooterItems" class="flex w-full justify-around">
+            <!-- 导航项由 JS 根据角色动态生成 -->
+        </div>
+    </footer>
+
+    <script>
+        async function handleProtectedLink(url) {
+            if (await checkLogin()) {
+                window.location.href = url;
+            }
+        }
+
+        async function checkLogin() {
+            try {
+                const res = await fetch('/api/profile');
+                if (res.status === 401) {
+                    alert('请先登录后再进行此操作');
+                    window.location.href = 'login.html';
+                    return false;
+                }
+                return true;
+            } catch (e) {
+                console.error('Login checkLogin error:', e);
+                return false;
+            }
+        }
+
+        // 将核心函数定义在最顶层，确保第一时间加载
+        window.openCouponModal = function() {
+            const modal = document.getElementById('couponModal');
+            if (modal) {
+                modal.style.zIndex = '9999';
+                modal.classList.remove('hidden');
+                loadMyCoupons();
+                loadAvailableCoupons();
+            }
+        }
+
+        function showChatSelection() {
+            window.location.href = 'customer_home.html#chat';
+        }
+
+        async function loadProfile() {
+            try {
+                const res = await fetch('/api/profile');
+                if (!res.ok) throw new Error('获取资料失败');
+                const data = await res.json();
+                const user = data.user;
+
+                // 调用导航渲染
+                renderFooterNav(user.role);
+
+                document.getElementById('userName').innerText = user.nickname || user.username;
+                document.getElementById('displayNickname').innerText = user.nickname || '未设置';
+                document.getElementById('displayPhone').innerText = user.phone || '未设置';
+                document.getElementById('displayEmail').innerText = user.email || '未设置';
+                document.getElementById('displayAddress').innerText = user.address || '未设置';
+                document.getElementById('userCompany').innerText = user.company_id ? `公司 ID: ${user.company_id}` : '未绑定公司';
+                document.getElementById('userExpiry').innerText = user.expiry_date || '永久';
+
+                if (user.avatar) {
+                    document.getElementById('userAvatar').src = '/' + user.avatar + '?t=' + new Date().getTime();
+                }
+
+                // 根据角色设置标签
+                const roleTag = document.getElementById('userRoleTag');
+                if (user.role === 'staff') {
+                    roleTag.innerText = '服务人员';
+                    roleTag.classList.replace('bg-blue-500/80', 'bg-emerald-500/80');
+                } else if (user.role === 'admin') {
+                    roleTag.innerText = '管理员';
+                    roleTag.classList.replace('bg-blue-500/80', 'bg-purple-500/80');
+                } else {
+                    roleTag.innerText = '金牌会员';
+                    roleTag.classList.add('bg-blue-500/80');
+                }
+
+                // 根据角色处理快捷功能区
+                const quickActions = document.getElementById('quickActions');
+                if (user.role === 'staff') {
+                    quickActions.innerHTML = `
+                        <a href="order_detail.html" class="flex flex-col items-center gap-2">
+                            <div class="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-emerald-600 border border-slate-100">
+                                <i class="fas fa-receipt text-lg"></i>
+                            </div>
+                            <span class="text-xs text-slate-600 font-medium">我的订单</span>
+                        </a>
+                        <a href="staff_tasks.html" class="flex flex-col items-center gap-2">
+                            <div class="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-emerald-600 border border-slate-100">
+                                <i class="fas fa-list-ul text-lg"></i>
+                            </div>
+                            <span class="text-xs text-slate-600 font-medium">任务大厅</span>
+                        </a>
+                    `;
+                    quickActions.classList.replace('grid-cols-4', 'grid-cols-2');
+                } else if (user.role === 'admin') {
+                    quickActions.innerHTML = `
+                        <a href="admin.html" class="flex flex-col items-center gap-2">
+                            <div class="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-blue-600 border border-slate-100">
+                                <i class="fas fa-user-shield text-lg"></i>
+                            </div>
+                            <span class="text-xs text-slate-600 font-medium">管理后台</span>
+                        </a>
+                        <a href="summary.html" class="flex flex-col items-center gap-2">
+                            <div class="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-blue-600 border border-slate-100">
+                                <i class="fas fa-chart-pie text-lg"></i>
+                            </div>
+                            <span class="text-xs text-slate-600 font-medium">数据汇总</span>
+                        </a>
+                    `;
+                    quickActions.classList.replace('grid-cols-4', 'grid-cols-2');
+                }
+            } catch (e) {
+                console.error(e);
+                alert('加载用户资料失败，请重新登录');
+            }
+        }
+
+        // --- 地址库初始化 ---
+        async function initProfileAddressData() {
+            try {
+                const provRes = await fetch('/api/system/provinces');
+                const provinces = await provRes.json();
+                const provSelect = document.getElementById('editProvince');
+                if (provSelect) {
+                    provSelect.innerHTML = '<option value="">省</option>';
+                    provinces.forEach(prov => {
+                        provSelect.add(new Option(prov, prov));
+                    });
+                }
+            } catch (e) {
+                console.error('Failed to load provinces:', e);
+            }
+        }
+
+        async function updateEditCity() {
+            const prov = document.getElementById('editProvince').value;
+            const citySelect = document.getElementById('editCity');
+            const distSelect = document.getElementById('editDistrict');
+            citySelect.innerHTML = '<option value="">市</option>';
+            distSelect.innerHTML = '<option value="">区/县</option>';
+            if (!prov) return;
+            try {
+                const res = await fetch(`/api/system/cities?province=${encodeURIComponent(prov)}`);
+                const cities = await res.json();
+                cities.forEach(city => {
+                    citySelect.add(new Option(city, city));
+                });
+            } catch (e) {
+                console.error('Failed to load cities:', e);
+            }
+        }
+
+        async function updateEditDistrict() {
+            const prov = document.getElementById('editProvince').value;
+            const city = document.getElementById('editCity').value;
+            const distSelect = document.getElementById('editDistrict');
+            distSelect.innerHTML = '<option value="">区/县</option>';
+            if (!prov || !city) return;
+            try {
+                const res = await fetch(`/api/system/districts?province=${encodeURIComponent(prov)}&city=${encodeURIComponent(city)}`);
+                const districts = await res.json();
+                districts.forEach(dist => {
+                    distSelect.add(new Option(dist, dist));
+                });
+            } catch (e) {
+                console.error('Failed to load districts:', e);
+            }
+        }
+
+
+        function renderFooterNav(role) {
+            const navContainer = document.getElementById('navFooterItems');
+            let navItems = [];
+
+            if (role === 'staff') {
+                navItems = [
+                    { href: 'staff_tasks.html', icon: 'fa-list-ul', label: '任务厅', color: 'emerald' },
+                    { href: 'order_execute.html', icon: 'fa-tools', label: '服务中', color: 'emerald' },
+                    { href: 'order_detail.html', icon: 'fa-calendar-check', label: '订单', color: 'emerald' },
+                    { href: 'profile.html', icon: 'fa-user', label: '我的', color: 'emerald', active: true },
+                ];
+            } else if (role === 'admin') {
+                navItems = [
+                    { href: 'admin.html', icon: 'fa-user-shield', label: '管理后台', color: 'blue' },
+                    { href: 'summary.html', icon: 'fa-chart-pie', label: '汇总', color: 'blue' },
+                    { href: 'order_detail.html', icon: 'fa-calendar-check', label: '订单', color: 'blue' },
+                    { href: 'profile.html', icon: 'fa-user', label: '我的', color: 'blue', active: true },
+                ];
+            } else {
+                navItems = [
+                    { href: 'customer_home.html', icon: 'fa-home', label: '首页', color: 'indigo' },
+                    { href: 'customer_summary.html', icon: 'fa-chart-pie', label: '汇总', color: 'indigo' },
+                    { href: 'order_detail.html', icon: 'fa-calendar-check', label: '订单', color: 'indigo' },
+                    { href: 'profile.html', icon: 'fa-user', label: '我的', color: 'indigo', active: true },
+                ];
+            }
+
+            navContainer.innerHTML = navItems.map(item => `
+                <a href="${item.href}" class="flex flex-col items-center ${item.active ? `text-${item.color}-600 font-bold` : `text-slate-400 hover:text-${item.color}-600 transition-colors`}">
+                    <i class="fas ${item.icon} text-xl mb-1"></i><span class="text-xs">${item.label}</span>
+                </a>
+            `).join('');
+        }
+
+        document.getElementById('pwdForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const data = {
+                old_password: document.getElementById('oldPassword').value,
+                new_password: document.getElementById('newPassword').value,
+                confirm_password: document.getElementById('confirmPassword').value
+            };
+
+            if (!data.old_password || !data.new_password || !data.confirm_password) {
+                alert('请填写完整所有字段');
+                return;
+            }
+
+            if (data.new_password !== data.confirm_password) {
+                alert('两次输入的新密码不一致');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/profile/update_password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+
+                if (res.ok) {
+                    alert('密码修改成功！');
+                    document.getElementById('pwdForm').reset();
+                } else {
+                    alert('修改失败: ' + result.message);
+                }
+            } catch (e) {
+                alert('网络错误，请稍后再试');
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadProfile();
+            initProfileAddressData();
+            setupQuickActions();
+        });
+
+        function setupQuickActions() {
+            const container = document.getElementById('quickActions');
+            if (!container) return;
+
+            container.addEventListener('click', (e) => {
+                const actionBtn = e.target.closest('[data-action="open-coupon"]');
+                if (actionBtn) {
+                    window.openCouponModal();
+                }
+            });
+        }
+
+
+        window.toggleEditProfile = function() {
+            const displayDiv = document.getElementById('profileDisplay');
+            const editDiv = document.getElementById('profileEdit');
+            const avatarOverlay = document.getElementById('avatarOverlay');
+            const avatarInput = document.getElementById('avatarInput');
+
+            const isEditing = editDiv.classList.toggle('hidden');
+            displayDiv.classList.toggle('hidden');
+
+            if (!isEditing) {
+                // 进入编辑模式
+                avatarOverlay.classList.remove('hidden');
+                // 预填当前值
+                fetch('/api/profile').then(r => r.json()).then(async data => {
+                    const user = data.user;
+                    document.getElementById('editNickname').value = user.nickname || '';
+                    document.getElementById('editPhone').value = user.phone || '';
+                    document.getElementById('editEmail').value = user.email || '';
+
+                    const address = user.address || '';
+                    document.getElementById('editAddressDetail').value = '';
+
+                    if (address) {
+                        // 尝试解析地址 (假设格式是 省市区详细地址)
+                        // 由于地址是拼接的，我们需要一个简单的解析逻辑或从后端获取结构化数据
+                        // 这里采用一种简单的尝试匹配方式，因为-省-市-区通常有固定长度或特征
+                        // 更稳妥的方法是后端在 /api/profile 返回结构化地址，但目前我们先在前端处理
+
+                        // 简单的地址解析逻辑
+                        let tempAddr = address;
+                        const provSelect = document.getElementById('editProvince');
+                        const selectedProv = Array.from(provSelect.options).find(opt => tempAddr.startsWith(opt.value) && opt.value !== "");
+
+                        if (selectedProv) {
+                            const prov = selectedProv.value;
+                            document.getElementById('editProvince').value = prov;
+                            await updateEditCity();
+
+                            const citySelect = document.getElementById('editCity');
+                            const selectedCity = Array.from(citySelect.options).find(opt => tempAddr.substring(prov.length).startsWith(opt.value) && opt.value !== "");
+
+                            if (selectedCity) {
+                                const city = selectedCity.value;
+                                document.getElementById('editCity').value = city;
+                                await updateEditDistrict();
+
+                                const distSelect = document.getElementById('editDistrict');
+                                const selectedDist = Array.from(distSelect.options).find(opt => tempAddr.substring(prov.length + city.length).startsWith(opt.value) && opt.value !== "");
+
+                                if (selectedDist) {
+                                    const dist = selectedDist.value;
+                                    document.getElementById('editDistrict').value = dist;
+                                    document.getElementById('editAddressDetail').value = tempAddr.substring(prov.length + city.length + dist.length);
+                                } else {
+                                    document.getElementById('editAddressDetail').value = tempAddr.substring(prov.length + city.length);
+                                }
+                            } else {
+                                document.getElementById('editAddressDetail').value = tempAddr.substring(prov.length);
+                            }
+                        } else {
+                            document.getElementById('editAddressDetail').value = address;
+                        }
+                    }
+                });
+            } else {
+                // 退出编辑模式
+                avatarOverlay.classList.add('hidden');
+            }
+        }
+
+        window.handleAvatarUpload = function(input) {
+            if (input.files && input.files[0]) {
+                const file = input.files[0];
+                const formData = new FormData();
+                formData.append('avatar', file);
+
+                // 立即预览
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    document.getElementById('userAvatar').src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+
+                // 异步上传（仅上传文件，不更新其他资料）
+                fetch('/api/profile/update', {
+                    method: 'POST',
+                    body: formData
+                }).then(res => res.json()).then(data => {
+                    if (data.status !== 'success') alert('头像上传失败: ' + data.message);
+                }).catch(e => alert('上传出错'));
+            }
+        }
+
+        window.saveProfile = async function() {
+            const prov = document.getElementById('editProvince').value;
+            const city = document.getElementById('editCity').value;
+            const dist = document.getElementById('editDistrict').value;
+            const detail = document.getElementById('editAddressDetail').value;
+            const fullAddress = `${prov}${city}${dist}${detail}`;
+
+            const formData = new FormData();
+            formData.append('nickname', document.getElementById('editNickname').value);
+            formData.append('phone', document.getElementById('editPhone').value);
+            formData.append('email', document.getElementById('editEmail').value);
+            formData.append('address', fullAddress);
+
+
+            try {
+                const res = await fetch('/api/profile/update', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (res.ok && data.status === 'success') {
+                    await loadProfile();
+                    toggleEditProfile();
+                } else {
+                    alert('更新失败: ' + data.message);
+                }
+            } catch (e) {
+                alert('网络错误，请稍后再试');
+            }
+        }
+
+
+        window.closeCouponModal = function() {
+            document.getElementById('couponModal').classList.add('hidden');
+        }
+
+        window.toggleSecuritySettings = function() {
+            const content = document.getElementById('securityContent');
+            const chevron = document.getElementById('securityChevron');
+            const isHidden = content.classList.toggle('hidden');
+
+            if (isHidden) {
+                chevron.style.transform = 'rotate(0deg)';
+            } else {
+                chevron.style.transform = 'rotate(180deg)';
+            }
+        }
+
+        async function loadMyCoupons() {
+            const list = document.getElementById('couponList');
+            list.innerHTML = '<div class="text-center py-4 text-slate-400 text-sm">加载中...</div>';
+            try {
+                const res = await fetch('/api/my_coupons');
+                const coupons = await res.json();
+                if (coupons.length === 0) {
+                    list.innerHTML = '<div class="text-center py-4 text-slate-400 text-sm">暂无可用优惠券</div>';
+                    return;
+                }
+                list.innerHTML = coupons.map(c => `
+                    <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs">
+                                <i class="fas fa-tag"></i>
+                            </div>
+                            <div>
+                                <div class="text-sm font-bold text-slate-800">${c.description}</div>
+                                <div class="text-[10px] text-slate-500">有效期至: ${c.expiry_date || '长期'}</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-sm font-bold text-blue-600">${c.type === 'fixed' ? '减 ￥'+c.value : '打 '+ (c.value*100).toFixed(0)+'%折'}</div>
+                            <div class="text-[10px] text-slate-400">满￥${c.min_spend}可用</div>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                list.innerHTML = '<div class="text-center py-4 text-red-400 text-sm">加载失败</div>';
+            }
+        }
+
+        async function loadAvailableCoupons() {
+            const container = document.getElementById('availableCouponsList');
+            try {
+                const res = await fetch('/api/coupons/available');
+                const coupons = await res.json();
+                if (coupons.length === 0) {
+                    container.innerHTML = '<div class="text-center py-2 text-slate-400 text-[11px]">暂无可领取优惠券</div>';
+                    return;
+                }
+                container.innerHTML = coupons.map(c => `
+                    <div class="flex items-center justify-between p-2 bg-white rounded-lg border border-blue-100 shadow-sm">
+                        <div class="flex flex-col">
+                            <span class="text-xs font-bold text-slate-700">${c.description}</span>
+                            <span class="text-[10px] text-blue-500">${c.type === 'fixed' ? '减 ￥'+c.value : '打 '+ (c.value*100).toFixed(0)+'%折'} (满￥${c.min_spend}可用)</span>
+                        </div>
+                        <button onclick="claimCouponByCode('${c.code}')" class="px-2 py-1 bg-blue-600 text-white rounded-lg text-[10px] font-bold hover:bg-blue-700 transition-all">领取</button>
+                    </div>
+                `).join('');
+            } catch (e) {
+                container.innerHTML = '<div class="text-center py-2 text-red-400 text-[11px]">加载失败</div>';
+            }
+        }
+
+        async function claimCoupon() {
+            const codeInput = document.getElementById('couponCode');
+            const code = codeInput.value.trim();
+            if (!code) {
+                alert('请输入优惠券代码');
+                return;
+            }
+            await executeClaim(code);
+        }
+
+        async function claimCouponByCode(code) {
+            await executeClaim(code);
+        }
+
+        async function executeClaim(code) {
+            try {
+                const res = await fetch('/api/coupons/claim', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code })
+                });
+                const result = await res.json();
+                if (res.ok) {
+                    alert(result.message);
+                    document.getElementById('couponCode').value = '';
+                    loadMyCoupons();
+                    loadAvailableCoupons();
+                } else {
+                    alert(result.message || '领取失败');
+                }
+            } catch (e) {
+                alert('网络错误，请稍后再试');
+            }
+        }
+
+    </script>
+</body>
+</html>

@@ -60,34 +60,34 @@
     </footer>
 
     <script>
-        let currentOrderId = null;
-
         async function init() {
             try {
                 // 获取用户信息
                 const userRes = await fetch('/api/profile');
                 const userData = await userRes.json();
-                document.getElementById('userName').innerText = userData.username;
+
+                // 兼容处理：优先使用 nickname, 其次使用 username, 最后使用 '未知用户'
+                const displayUserName = userData.user ? (userData.user.nickname || userData.user.username) : (userData.nickname || userData.username || '未知用户');
+                document.getElementById('userName').innerText = displayUserName;
 
                 const res = await fetch('/api/staff/active_order');
-                const order = await res.json();
+                const orders = await res.json();
 
                 const container = document.getElementById('activeOrderContainer');
-                if (!order || order.status === 'error') {
+                if (!orders || orders.length === 0) {
                     container.innerHTML = '<div class="text-center py-10 bg-white rounded-2xl border border-dashed border-slate-300 text-slate-400">当前没有正在执行的任务</div>';
                     return;
                 }
 
-                currentOrderId = order.id;
-                container.innerHTML = `
-                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-emerald-100">
+                container.innerHTML = orders.map(order => `
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-emerald-100 mb-6">
                         <div class="flex justify-between items-center mb-4">
                             <span class="bg-blue-100 text-blue-600 text-xs font-bold px-2 py-1 rounded">服务中</span>
                             <span class="text-slate-400 text-xs">订单号: #${order.id}</span>
                         </div>
                         <h3 class="text-xl font-bold text-slate-800 mb-2">${order.service_name}</h3>
                         <div class="text-sm text-slate-500 space-y-2 mb-6">
-                            <p><i class="fas fa-user mr-2"></i>客户: ${order.customer_name}</p>
+                            <p><i class="fas fa-user mr-2"></i>客户: <span class="text-slate-700 font-medium">${order.customer_name}</span><button onclick="window.location.href='staff_tasks.html#chat?id=${order.customer_id}&name=${encodeURIComponent(order.customer_name)}'" class="ml-2 text-emerald-600 hover:text-emerald-800 transition-colors" title="联系客户"><i class="fas fa-comment-alt"></i></button></p>
                             <p><i class="fas fa-map-marker-alt mr-2 text-red-500"></i>地址: <span class="text-slate-700 font-medium">${order.address || '未填写地址'}</span></p>
                             <p><i class="far fa-clock mr-2"></i>预约时间: ${order.appointment_time}</p>
                         </div>
@@ -102,39 +102,39 @@
                         <!-- 照片上传区 -->
                         <div class="space-y-4">
                             <div class="p-4 border-2 border-dashed border-slate-200 rounded-xl text-center hover:border-emerald-300 transition-colors cursor-pointer"
-                                 onclick="triggerUpload('before')">
+                                 onclick="triggerUpload(${order.id}, 'before')">
                                 <i class="fas fa-camera text-2xl text-slate-300 mb-2 block"></i>
                                 <span class="text-xs text-slate-500">${order.photo_before ? '服务前照片已上传' : '上传服务前照片'}</span>
-                                <input type="file" id="photoBefore" class="hidden" accept="image/*" capture="environment" onchange="uploadPhoto(this, 'before')">
+                                <input type="file" id="photoBefore_${order.id}" class="hidden" accept="image/*" capture="environment" onchange="uploadPhoto(this, ${order.id}, 'before')">
                             </div>
                             <div class="p-4 border-2 border-dashed border-slate-200 rounded-xl text-center hover:border-emerald-300 transition-colors cursor-pointer"
-                                 onclick="triggerUpload('after')">
+                                 onclick="triggerUpload(${order.id}, 'after')">
                                 <i class="fas fa-camera text-2xl text-slate-300 mb-2 block"></i>
                                 <span class="text-xs text-slate-500">${order.photo_after ? '服务后照片已上传' : '上传服务后照片'}</span>
-                                <input type="file" id="photoAfter" class="hidden" accept="image/*" capture="environment" onchange="uploadPhoto(this, 'after')">
+                                <input type="file" id="photoAfter_${order.id}" class="hidden" accept="image/*" capture="environment" onchange="uploadPhoto(this, ${order.id}, 'after')">
                             </div>
                         </div>
 
-                        <button onclick="openFinishModal()" class="w-full mt-8 py-3 bg-emerald-600 text-white rounded-xl font-bold shadow-lg hover:bg-emerald-700 transition-all">
+                        <button onclick="openFinishModal(${order.id})" class="w-full mt-8 py-3 bg-emerald-600 text-white rounded-xl font-bold shadow-lg hover:bg-emerald-700 transition-all">
                             确认完工并提交
                         </button>
                     </div>
-                `;
+                `).join('');
             } catch (e) {
                 document.getElementById('activeOrderContainer').innerHTML = '<div class="text-center py-10 text-red-400">加载任务失败</div>';
             }
         }
 
-        function triggerUpload(type) {
-            document.getElementById(type === 'before' ? 'photoBefore' : 'photoAfter').click();
+        function triggerUpload(orderId, type) {
+            document.getElementById(type === 'before' ? `photoBefore_${orderId}` : `photoAfter_${orderId}`).click();
         }
 
-        async function uploadPhoto(input, type) {
+        async function uploadPhoto(input, orderId, type) {
             if (!input.files || !input.files[0]) return;
 
             const formData = new FormData();
             formData.append('photo', input.files[0]);
-            formData.append('order_id', currentOrderId);
+            formData.append('order_id', orderId);
             formData.append('type', type);
 
             try {
@@ -151,15 +151,23 @@
             }
         }
 
-        function openFinishModal() { document.getElementById('finishModal').classList.remove('hidden'); }
-        function closeFinishModal() { document.getElementById('finishModal').classList.add('hidden'); }
+        let modalOrderId = null;
+        function openFinishModal(orderId) {
+            modalOrderId = orderId;
+            document.getElementById('finishModal').classList.remove('hidden');
+        }
+        function closeFinishModal() {
+            modalOrderId = null;
+            document.getElementById('finishModal').classList.add('hidden');
+        }
 
         async function submitFinish() {
+            if (!modalOrderId) return;
             try {
                 const res = await fetch('/api/orders/finish', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ order_id: currentOrderId })
+                    body: JSON.stringify({ order_id: modalOrderId })
                 });
                 const result = await res.json();
                 if (result.status === 'success') {

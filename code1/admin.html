@@ -1,0 +1,2314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理后台 - 小海洋</title>
+    <style>
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        .animate-blink {
+            animation: blink 1s linear infinite;
+        }
+        @keyframes marquee {
+            0% { transform: translateX(100%); }
+            100% { transform: translateX(-100%); }
+        }
+        .animate-marquee {
+            animation: marquee 20s linear infinite;
+        }
+        .animate-marquee:hover {
+            animation-play-state: paused;
+        }
+    </style>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-100 min-h-screen pb-20">
+    <!-- 退款动态轮播提示 -->
+    <div id="refundTicker" class="hidden bg-red-600 text-white py-1 overflow-hidden whitespace-nowrap relative z-[60] border-b border-red-700 shadow-sm">
+        <div id="tickerContent" class="animate-marquee inline-block text-xs font-medium">
+            <!-- 动态内容 -->
+        </div>
+    </div>
+    <nav class="bg-slate-900 text-white shadow-md p-4 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-lg font-bold"><i class="fas fa-user-shield mr-2"></i>家政运营管理中心</h1>
+            <div class="flex gap-4 items-center">
+                <button onclick="switchTab('messages')" class="relative bg-slate-800 p-2 rounded-full border border-slate-700 hover:bg-slate-700 transition-colors text-white">
+                    <i class="fas fa-comment-alt"></i>
+                    <span id="adminMsgBadge" class="hidden absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center border border-white">0</span>
+                </button>
+                <div id="userInfo" class="text-xs text-slate-300 flex items-center gap-2">
+                    <span id="userName" class="bg-slate-800 px-2 py-1 rounded border border-slate-700">加载中...</span>
+                </div>
+                <a href="summary.html" class="text-xs bg-slate-800 px-3 py-1 rounded hover:bg-slate-700">营收统计</a>
+                <button onclick="window.location.href='/api/logout'" class="text-xs bg-red-600 hover:bg-red-700 px-2 py-1 rounded">退出</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-6xl mx-auto p-4 mt-6 space-y-8">
+        <!-- 管理导航 Tab (高级分组布局) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
+            <div class="p-4 space-y-4">
+                <!-- 核心业务组 -->
+                <div class="flex flex-col md:flex-row md:items-center gap-3 p-3 rounded-xl transition-all hover:bg-slate-50 border border-transparent hover:border-slate-100">
+                    <div class="flex items-center gap-2 w-full md:w-32 shrink-0">
+                        <div class="w-1 h-4 bg-indigo-600 rounded-full"></div>
+                        <span class="text-xs font-bold text-slate-500 tracking-wide">核心业务</span>
+                    </div>
+                    <div class="flex gap-2 overflow-x-auto pb-2 md:pb-0 scrollbar-hide">
+                        <button onclick="switchTab('staff')" id="tab-staff" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-indigo-600 text-indigo-600 bg-indigo-50 whitespace-nowrap transition-all shadow-sm">人员管理</button>
+                        <button onclick="switchTab('analysis')" id="tab-analysis" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 hover:bg-white whitespace-nowrap transition-all">分析看板</button>
+                        <button onclick="switchTab('customers')" id="tab-customers" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 hover:bg-white whitespace-nowrap transition-all">客户管理</button>
+                        <button onclick="switchTab('dispatch')" id="tab-dispatch" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 hover:bg-white whitespace-nowrap transition-all">订单调度</button>
+                        <button onclick="switchTab('all_orders')" id="tab-all_orders" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 hover:bg-white whitespace-nowrap transition-all">所有订单</button>
+                    </div>
+                </div>
+
+                <!-- 财务结算组 -->
+                <div class="flex flex-col md:flex-row md:items-center gap-3 p-3 rounded-xl transition-all hover:bg-slate-50 border border-transparent hover:border-slate-100">
+                    <div class="flex items-center gap-2 w-full md:w-32 shrink-0">
+                        <div class="w-1 h-4 bg-emerald-500 rounded-full"></div>
+                        <span class="text-xs font-bold text-slate-500 tracking-wide">财务结算</span>
+                    </div>
+                    <div class="flex gap-2 overflow-x-auto pb-2 md:pb-0 scrollbar-hide">
+                        <button onclick="switchTab('settlement')" id="tab-settlement" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-emerald-300 hover:text-emerald-600 hover:bg-white whitespace-nowrap transition-all">薪资结算</button>
+                        <button onclick="switchTab('coupons')" id="tab-coupons" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-emerald-300 hover:text-emerald-600 hover:bg-white whitespace-nowrap transition-all">优惠券管理</button>
+                        <button onclick="switchTab('payment')" id="tab-payment" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-emerald-300 hover:text-emerald-600 hover:bg-white whitespace-nowrap transition-all">支付配置</button>
+                        <button onclick="switchTab('refund_requests')" id="tab-refund_requests" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-emerald-300 hover:text-emerald-600 hover:bg-white whitespace-nowrap transition-all">退款审核</button>
+                    </div>
+                </div>
+
+                <!-- 系统维护组 -->
+                <div class="flex flex-col md:flex-row md:items-center gap-3 p-3 rounded-xl transition-all hover:bg-slate-50 border border-transparent hover:border-slate-100">
+                    <div class="flex items-center gap-2 w-full md:w-32 shrink-0">
+                        <div class="w-1 h-4 bg-slate-400 rounded-full"></div>
+                        <span class="text-xs font-bold text-slate-500 tracking-wide">系统维护</span>
+                    </div>
+                    <div class="flex gap-2 overflow-x-auto pb-2 md:pb-0 scrollbar-hide">
+                        <button onclick="switchTab('services')" id="tab-services" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:bg-white whitespace-nowrap transition-all">服务配置</button>
+                        <button onclick="switchTab('config')" id="tab-config" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:bg-white whitespace-nowrap transition-all">系统设置</button>
+                        <button onclick="switchTab('messages')" id="tab-messages" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:bg-white whitespace-nowrap transition-all">客户咨询</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 分析看板 -->
+        <div id="panel-analysis" class="tab-panel hidden space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-chart-pie mr-2 text-indigo-600"></i>服务需求热度分析</h2>
+                    <button onclick="loadAnalysisChart()" class="bg-slate-200 text-slate-600 px-3 py-1 rounded text-sm hover:bg-slate-300 transition-colors flex items-center gap-1">
+                        <i class="fas fa-sync-alt"></i> 刷新数据
+                    </button>
+                </div>
+                <div class="p-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+                        <div class="relative h-[300px] w-full">
+                            <canvas id="demandChart"></canvas>
+                        </div>
+                        <div id="analysisLegend" class="space-y-2 max-h-[300px] overflow-y-auto px-4">
+                            <!-- 详细图例由 JS 动态生成 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 1. 服务员档案管理 -->
+        <div id="panel-staff" class="tab-panel space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-id-card mr-2 text-indigo-600"></i>服务员档案管理</h2>
+                    <div class="flex gap-2">
+                        <button onclick="loadStaff()" class="bg-slate-200 text-slate-600 px-3 py-1 rounded text-sm hover:bg-slate-300 transition-colors flex items-center gap-1">
+                            <i class="fas fa-sync-alt"></i> 刷新
+                        </button>
+                        <button onclick="openStaffModal()" class="bg-indigo-600 text-white px-3 py-1 rounded text-sm hover:bg-indigo-700 transition-colors">+ 录入人员</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-500">
+                            <tr>
+                                <th class="px-4 py-2 border-b font-medium">姓名</th>
+                                <th class="px-4 py-2 border-b font-medium">技能标签</th>
+                                <th class="px-4 py-2 border-b font-medium">证书/健康证</th>
+                                <th class="px-4 py-2 border-b font-medium">状态</th>
+                                <th class="px-4 py-2 border-b font-medium">余额</th>
+                                <th class="px-4 py-2 border-b font-medium text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="staffTable" class="divide-y divide-slate-100">
+                            <!-- 由 JS 动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 1.1 客户信息管理 -->
+        <div id="panel-customers" class="tab-panel hidden space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-user-tag mr-2 text-indigo-600"></i>客户信息管理</h2>
+                    <div class="flex gap-2">
+                        <button onclick="loadCustomers()" class="bg-slate-200 text-slate-600 px-3 py-1 rounded text-sm hover:bg-slate-300 transition-colors flex items-center gap-1">
+                            <i class="fas fa-sync-alt"></i> 刷新
+                        </button>
+                        <button onclick="openCustomerModal()" class="bg-indigo-600 text-white px-3 py-1 rounded text-sm hover:bg-indigo-700 transition-colors">+ 新增客户</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-500">
+                            <tr>
+                                <th class="px-4 py-2 border-b font-medium">用户ID</th>
+                                <th class="px-4 py-2 border-b font-medium">姓名/账号</th>
+                                <th class="px-4 py-2 border-b font-medium">绑定公司</th>
+                                <th class="px-4 py-2 border-b font-medium">过期日期</th>
+                                <th class="px-4 py-2 border-b font-medium text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="customerTable" class="divide-y divide-slate-100">
+                            <!-- 由 JS 动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 订单调度中心 -->
+        <div id="panel-dispatch" class="tab-panel hidden space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-route mr-2 text-indigo-600"></i>订单调度中心 (手动派单)</h2>
+                    <div class="flex gap-2">
+                        <button onclick="loadDispatchOrders()" class="bg-slate-200 text-slate-600 px-3 py-1 rounded text-sm hover:bg-slate-300 transition-colors flex items-center gap-1">
+                            <i class="fas fa-sync-alt"></i> 刷新
+                        </button>
+                        <button onclick="batchDeleteOrders()" class="bg-red-500 text-white px-3 py-1 rounded text-sm hover:bg-red-600 transition-colors flex items-center gap-1">
+                            <i class="fas fa-trash-alt"></i> 批量删除
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-500">
+                            <tr>
+                                <th class="px-4 py-2 border-b font-medium w-10"><input type="checkbox" id="selectAll" onclick="toggleSelectAll(this)"></th>
+                                <th class="px-4 py-2 border-b font-medium">单号</th>
+                                <th class="px-4 py-2 border-b font-medium">服务项目</th>
+                                <th class="px-4 py-2 border-b font-medium">预约时间</th>
+                                <th class="px-4 py-2 border-b font-medium">状态</th>
+                                <th class="px-4 py-2 border-b font-medium">接单人</th>
+                                <th class="px-4 py-2 border-b font-medium text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dispatchTable" class="divide-y divide-slate-100">
+
+                            <!-- 由 JS 动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. 所有订单管理 -->
+        <div id="panel-all_orders" class="tab-panel hidden space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-list-ul mr-2 text-indigo-600"></i>全量订单流水管理</h2>
+                    <div class="flex gap-2">
+    <button onclick="loadAllOrders()" class="bg-slate-200 text-slate-600 px-3 py-1 rounded text-sm hover:bg-slate-300 transition-colors flex items-center gap-1">
+        <i class="fas fa-sync-alt"></i> 刷新
+    </button>
+    <button onclick="resetOrderFilters()" class="bg-slate-200 text-slate-600 px-3 py-1 rounded text-sm hover:bg-slate-300 transition-colors">重置筛选</button>
+    <button onclick="exportOrdersExcel()" class="bg-green-600 text-white px-3 py-1 rounded text-sm hover:bg-green-700 transition-colors flex items-center gap-1">
+        <i class="fas fa-file-excel"></i> 导出Excel
+    </button>
+    <button onclick="batchDeleteOrders('all')" class="bg-red-500 text-white px-3 py-1 rounded text-sm hover:bg-red-600 transition-colors flex items-center gap-1">
+        <i class="fas fa-trash-alt"></i> 批量删除
+    </button>
+</div>
+                </div>
+
+                <!-- 筛选区域 -->
+                <div class="p-4 bg-white border-b grid grid-cols-1 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                    <div class="space-y-1">
+                        <label class="text-[10px] text-slate-500 font-bold">开始日期</label>
+                        <input type="date" id="filter-start-date" class="w-full px-2 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] text-slate-500 font-bold">结束日期</label>
+                        <input type="date" id="filter-end-date" class="w-full px-2 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] text-slate-500 font-bold">订单单号</label>
+                        <input type="text" id="filter-order-id" placeholder="ID..." class="w-full px-2 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] text-slate-500 font-bold">客户姓名</label>
+                        <input type="text" id="filter-customer" placeholder="姓名..." class="w-full px-2 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] text-slate-500 font-bold">服务项目</label>
+                        <input type="text" id="filter-service" placeholder="项目..." class="w-full px-2 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] text-slate-500 font-bold">接单人员</label>
+                        <input type="text" id="filter-staff" placeholder="人员..." class="w-full px-2 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] text-slate-500 font-bold">订单状态</label>
+                        <select id="filter-status" class="w-full px-2 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-indigo-500">
+                            <option value="">全部状态</option>
+                            <option value="待支付">待支付</option>
+                            <option value="待接单">待接单</option>
+                            <option value="服务中">服务中</option>
+                            <option value="已完成">已完成</option>
+                            <option value="已删除">已删除</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] text-slate-500 font-bold">最低金额</label>
+                        <input type="number" id="filter-min-amount" placeholder="0" class="w-full px-2 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] text-slate-500 font-bold">最高金额</label>
+                        <input type="number" id="filter-max-amount" placeholder="无上限" class="w-full px-2 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <div class="flex items-end">
+                        <button onclick="loadAllOrders()" class="w-full py-1 bg-indigo-600 text-white rounded text-xs font-bold hover:bg-indigo-700 transition-colors">
+                            <i class="fas fa-filter mr-1"></i> 筛选
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 汇总统计条 -->
+                <div class="px-4 py-2 bg-slate-50 border-b flex flex-wrap gap-4 text-xs font-bold text-slate-600">
+                    <span id="total-order-count" class="text-indigo-600">共: 0 条</span>
+                    <span id="total-order-amount" class="text-indigo-600">合计: ￥0.00</span>
+                    <span id="total-actual-amount" class="text-indigo-600">实付合计: ￥0.00</span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-500">
+                            <tr class="border-b">
+                                <th class="px-4 py-2 font-medium w-10"><input type="checkbox" id="selectAllOrders" onclick="toggleSelectAllOrders(this)"></th>
+                                <th class="px-4 py-2 font-medium">单号</th>
+                                <th class="px-4 py-2 font-medium">客户</th>
+                                <th class="px-4 py-2 font-medium">服务项目</th>
+                                <th class="px-4 py-2 font-medium">预约时间</th>
+                                <th class="px-4 py-2 font-medium">订单金额</th>
+                                <th class="px-4 py-2 font-medium">实付金额</th>
+                                <th class="px-4 py-2 font-medium">支付方式</th>
+                                <th class="px-4 py-2 font-medium">优惠券</th>
+                                <th class="px-4 py-2 font-medium">状态</th>
+                                <th class="px-4 py-2 font-medium">接单员</th>
+                                <th class="px-4 py-2 font-medium text-center">操作</th>
+                                <th class="px-4 py-2 font-medium text-center">凭证</th>
+                            </tr>
+                        </thead>
+                        <tbody id="allOrdersTable" class="divide-y divide-slate-100">
+                            <!-- JS 动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+                <!-- 分页控件 -->
+                <div class="px-4 py-3 bg-white border-t flex items-center justify-between text-xs text-slate-500">
+                    <div id="pagination-info">共 0 条记录</div>
+                    <div class="flex gap-2">
+                        <button onclick="changePage(-1)" id="btn-prev" class="px-3 py-1 border rounded hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">上一页</button>
+                        <span id="pagination-current" class="px-3 py-1 font-medium text-slate-700">第 1 / 1 页</span>
+                        <button onclick="changePage(1)" id="btn-next" class="px-3 py-1 border rounded hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">下一页</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 退款弹窗 -->
+        <div id="refundModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+            <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+                <h2 class="text-xl font-bold mb-4 text-slate-800"><i class="fas fa-undo-alt mr-2 text-red-600"></i>订单退款处理</h2>
+                <form id="refundForm" class="space-y-4">
+                    <input type="hidden" id="refundOrderId">
+                    <div class="space-y-1">
+                        <label class="block text-xs text-slate-500 font-bold">退款金额 (￥)</label>
+                        <input type="number" step="0.01" id="refundAmount" required class="w-full border rounded px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-red-500" placeholder="请输入退款金额">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block text-xs text-slate-500 font-bold">退款原因</label>
+                        <textarea id="refundReason" rows="3" class="w-full border rounded px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-red-500" placeholder="请输入退款理由..."></textarea>
+                    </div>
+                    <div class="flex gap-3 mt-6">
+                        <button type="button" onclick="closeRefundModal()" class="flex-1 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium">取消</button>
+                        <button type="submit" class="flex-1 py-2 rounded-lg bg-red-600 text-white font-bold shadow-md hover:bg-red-700 transition-all active:scale-95">确认退款</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 3.2 薪资结算管理 -->
+        <div id="panel-settlement" class="tab-panel hidden space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-money-check-alt mr-2 text-indigo-600"></i>服务员薪资结算</h2>
+                    <button onclick="exportSettlementExcel()" class="bg-green-600 text-white px-3 py-1 rounded text-sm hover:bg-green-700 transition-colors flex items-center gap-1">
+                        <i class="fas fa-file-excel"></i> 导出结算单
+                    </button>
+                </div>
+                <div class="p-6 space-y-6">
+                    <!-- 结算配置 -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <div class="space-y-1">
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="text-xs text-slate-500">选择服务员</label>
+                                <button onclick="toggleSettleStaffAll()" class="text-[10px] text-indigo-600 hover:text-indigo-800 font-bold">全选/反选</button>
+                            </div>
+                            <div id="settle-staff-checkboxes" class="w-full px-2 py-1 border rounded text-sm outline-none focus:ring-1 focus:ring-indigo-500 h-24 overflow-y-auto bg-white grid grid-cols-2 gap-2 content-start">
+                                <!-- 由 JS 动态生成多选框 -->
+                            </div>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-xs text-slate-500">结算开始日期</label>
+                            <input type="date" id="settle-start-date" class="w-full px-2 py-1 border rounded text-sm outline-none focus:ring-1 focus:ring-indigo-500">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-xs text-slate-500">结算结束日期</label>
+                            <input type="date" id="settle-end-date" class="w-full px-2 py-1 border rounded text-sm outline-none focus:ring-1 focus:ring-indigo-500">
+                        </div>
+                        <div class="md:col-span-3 flex justify-center mt-2">
+                            <button onclick="generateSettlement()" class="px-6 py-2 bg-indigo-600 text-white rounded-lg text-sm font-bold hover:bg-indigo-700 transition-all shadow-sm">
+                                <i class="fas fa-calculator mr-1"></i> 生成结算详情
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 结算详情预览 -->
+                    <div id="settlement-result" class="hidden space-y-6">
+                        <div id="settlement-summaries" class="space-y-4">
+                            <!-- 汇总卡片由 JS 动态生成 -->
+                        </div>
+                        <div id="settlement-details-container" class="space-y-8">
+                            <!-- 每个人的详情表格由 JS 动态生成 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3.1 优惠券管理 -->
+        <div id="panel-coupons" class="tab-panel hidden space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-ticket-alt mr-2 text-indigo-600"></i>优惠券发行管理</h2>
+                    <button onclick="openCouponModal()" class="bg-indigo-600 text-white px-3 py-1 rounded text-sm hover:bg-indigo-700 transition-colors">+ 创建优惠券</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-500">
+                            <tr class="border-b">
+                                <th class="px-4 py-2 font-medium">券码</th>
+                                <th class="px-4 py-2 font-medium">描述</th>
+                                <th class="px-4 py-2 font-medium">类型</th>
+                                <th class="px-4 py-2 font-medium">面值/折扣</th>
+                                <th class="px-4 py-2 font-medium">最低门槛</th>
+                                <th class="px-4 py-2 font-medium">有效期</th>
+                                <th class="px-4 py-2 font-medium text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="couponTable" class="divide-y divide-slate-100">
+                            <!-- 由 JS 动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. 服务项目配置 -->
+        <div id="panel-services" class="tab-panel hidden space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-concierge-bell mr-2 text-indigo-600"></i>服务项目配置</h2>
+                    <button onclick="openServiceModal()" class="bg-indigo-600 text-white px-3 py-1 rounded text-sm hover:bg-indigo-700 transition-colors">+ 新增服务</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-500">
+                            <tr class="border-b">
+                                <th class="px-4 py-2 font-medium">服务名称</th>
+                                <th class="px-4 py-2 font-medium">分类</th>
+                                <th class="px-4 py-2 font-medium">价格</th>
+                                <th class="px-4 py-2 font-medium">预计用时</th>
+                                <th class="px-4 py-2 font-medium text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="servicesTable" class="divide-y divide-slate-100">
+                            <!-- 由 JS 动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- 4. 系统设置 -->
+        <div id="panel-config" class="tab-panel hidden space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden max-w-2xl">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-cog mr-2 text-indigo-600"></i>全局系统设置</h2>
+                    <button onclick="loadConfig()" class="bg-slate-200 text-slate-600 px-3 py-1 rounded text-sm hover:bg-slate-300 transition-colors flex items-center gap-1">
+                        <i class="fas fa-sync-alt"></i> 刷新
+                    </button>
+                </div>
+                <div class="p-6">
+                    <form id="configForm" class="space-y-6">
+                        <div class="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200">
+                            <div>
+                                <h4 class="font-bold text-slate-800">系统版本号</h4>
+                                <p class="text-xs text-slate-500">用于标识当前系统部署版本</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="text" id="config_system_version" class="w-24 px-3 py-1 border rounded text-right font-mono font-bold text-indigo-600" placeholder="1.0.03">
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200">
+                            <div>
+                                <h4 class="font-bold text-slate-800">默认全局佣金比例</h4>
+                                <p class="text-xs text-slate-500">当类别未单独设置时使用的比例</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="number" step="0.01" id="config_commission_rate" class="w-24 px-3 py-1 border rounded text-right font-mono font-bold text-indigo-600" placeholder="0.7">
+                                <span class="text-slate-600 font-bold">%</span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4">
+                            <h4 class="font-bold text-slate-800 text-sm">类别佣金细分设置</h4>
+                            <div id="categoryCommissionList" class="space-y-3">
+                                <!-- 由 JS 动态生成类别配置项 -->
+                            </div>
+                        </div>
+
+                        <div class="space-y-4 p-4 bg-indigo-50 rounded-xl border border-indigo-100">
+                            <h4 class="font-bold text-indigo-900 text-sm flex items-center gap-2">
+                                <i class="fas fa-envelope"></i> SMTP 邮件服务配置
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="space-y-1">
+                                    <label class="text-[10px] text-indigo-600 font-bold">SMTP 服务器</label>
+                                    <input type="text" id="config_smtp_server" class="w-full px-3 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-indigo-500" placeholder="smtp.qq.com">
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="text-[10px] text-indigo-600 font-bold">端口</label>
+                                    <input type="text" id="config_smtp_port" class="w-full px-3 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-indigo-500" placeholder="465">
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="text-[10px] text-indigo-600 font-bold">发件邮箱账号</label>
+                                    <input type="text" id="config_smtp_user" class="w-full px-3 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-indigo-500" placeholder="user@example.com">
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="text-[10px] text-indigo-600 font-bold">邮箱授权码 (Password)</label>
+                                    <input type="password" id="config_smtp_password" class="w-full px-3 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-indigo-500" placeholder="请输入授权码">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4 p-4 bg-emerald-50 rounded-xl border border-emerald-100">
+                            <h4 class="font-bold text-emerald-900 text-sm flex items-center gap-2">
+                                <i class="fas fa-mobile-alt"></i> 短信平台服务配置
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="space-y-1">
+                                    <label class="text-[10px] text-emerald-600 font-bold">API Key / AccessKey</label>
+                                    <input type="text" id="config_sms_api_key" class="w-full px-3 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-emerald-500" placeholder="请输入 API Key">
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="text-[10px] text-emerald-600 font-bold">API Secret / SecretKey</label>
+                                    <input type="password" id="config_sms_api_secret" class="w-full px-3 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-emerald-500" placeholder="请输入 API Secret">
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="text-[10px] text-emerald-600 font-bold">短信签名</label>
+                                    <input type="text" id="config_sms_sign_name" class="w-full px-3 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-emerald-500" placeholder="如: YH家政">
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="text-[10px] text-emerald-600 font-bold">模板 ID</label>
+                                    <input type="text" id="config_sms_template_id" class="w-full px-3 py-1 border rounded text-xs outline-none focus:ring-1 focus:ring-emerald-500" placeholder="如: SMS_123456">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
+                            <h4 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                                <i class="fas fa-user-check"></i> 注册校验设置
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="flex items-center gap-2">
+                                    <input type="checkbox" id="config_reg_phone_required" class="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500">
+                                    <label for="config_reg_phone_required" class="text-xs text-slate-600 font-medium">手机验证码必填</label>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <input type="checkbox" id="config_reg_email_required" class="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500">
+                                    <label for="config_reg_email_required" class="text-xs text-slate-600 font-medium">邮箱验证码必填</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-md hover:bg-indigo-700 transition-all active:scale-95">
+                            保存所有配置
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4.1 支付接口配置 -->
+        <div id="panel-payment" class="tab-panel hidden space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden max-w-4xl">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-credit-card mr-2 text-indigo-600"></i>支付接口配置</h2>
+                    <button onclick="loadPaymentConfig()" class="bg-slate-200 text-slate-600 px-3 py-1 rounded text-sm hover:bg-slate-300 transition-colors flex items-center gap-1">
+                        <i class="fas fa-sync-alt"></i> 刷新
+                    </button>
+                </div>
+                <div class="p-6">
+                    <form id="paymentConfigForm" class="space-y-8">
+                        <!-- 支付宝配置 -->
+                        <div class="p-6 bg-slate-50 rounded-2xl border border-slate-200 space-y-4">
+                            <div class="flex items-center gap-2 mb-2">
+                                <i class="fab fa-alipay text-blue-500 text-xl"></i>
+                                <h3 class="font-bold text-slate-800">支付宝配置 (Alipay)</h3>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs text-slate-500 mb-1">AppID</label>
+                                    <input type="text" data-pay-key="alipay_appid" class="pay-config-input w-full px-3 py-2 border rounded text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-slate-500 mb-1">Notify URL (异步通知地址)</label>
+                                    <input type="text" data-pay-key="alipay_notify_url" class="pay-config-input w-full px-3 py-2 border rounded text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div class="col-span-2">
+                                    <label class="block text-xs text-slate-500 mb-1">应用私钥 (Private Key)</label>
+                                    <textarea data-pay-key="alipay_private_key" rows="3" class="pay-config-input w-full px-3 py-2 border rounded text-xs font-mono outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                                </div>
+                                <div class="col-span-2">
+                                    <label class="block text-xs text-slate-500 mb-1">支付宝公钥 (Alipay Public Key)</label>
+                                    <textarea data-pay-key="alipay_public_key" rows="3" class="pay-config-input w-full px-3 py-2 border rounded text-xs font-mono outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 微信支付配置 -->
+                        <div class="p-6 bg-slate-50 rounded-2xl border border-slate-200 space-y-4">
+                            <div class="flex items-center gap-2 mb-2">
+                                <i class="fab fa-weixin text-green-500 text-xl"></i>
+                                <h3 class="font-bold text-slate-800">微信支付配置 (WeChat Pay)</h3>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs text-slate-500 mb-1">AppID</label>
+                                    <input type="text" data-pay-key="wechat_appid" class="pay-config-input w-full px-3 py-2 border rounded text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-slate-500 mb-1">商户号 (MCHID)</label>
+                                    <input type="text" data-pay-key="wechat_mchid" class="pay-config-input w-full px-3 py-2 border rounded text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-slate-500 mb-1">API 密钥 (API Key)</label>
+                                    <input type="text" data-pay-key="wechat_api_key" class="pay-config-input w-full px-3 py-2 border rounded text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-slate-500 mb-1">Notify URL (异步通知地址)</label>
+                                    <input type="text" data-pay-key="wechat_notify_url" class="pay-config-input w-full px-3 py-2 border rounded text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-md hover:bg-indigo-700 transition-all active:scale-95">
+                            保存支付配置
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+
+                <div class="p-6 space-y-8">
+                    <!-- 一键导出 -->
+                    <div class="p-6 bg-indigo-50 rounded-2xl border border-indigo-100 flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 bg-indigo-600 text-white rounded-full flex items-center justify-center shadow-lg">
+                                <i class="fas fa-bolt text-xl"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-indigo-900">一键全量备份</h3>
+                                <p class="text-xs text-indigo-600">导出包含人员、服务、配置、订单的所有设置信息</p>
+                            </div>
+                        </div>
+                        <button onclick="exportData('all')" class="w-full md:w-auto px-6 py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-md hover:bg-indigo-700 transition-all active:scale-95 flex items-center justify-center gap-2">
+                            <i class="fas fa-download"></i> 立即全量导出
+                        </button>
+                    </div>
+
+                    <!-- 分类导出 -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-users text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
+                                <span class="font-medium text-slate-700">人员档案数据</span>
+                            </div>
+                            <button onclick="exportData('staff')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
+                        </div>
+
+                        <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-concierge-bell text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
+                                <span class="font-medium text-slate-700">服务项目配置</span>
+                            </div>
+                            <button onclick="exportData('services')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
+                        </div>
+
+                        <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-cog text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
+                                <span class="font-medium text-slate-700">系统全局参数</span>
+                            </div>
+                            <button onclick="exportData('config')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
+                        </div>
+
+                        <div class="p-4 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors group flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-file-invoice text-slate-400 group-hover:text-indigo-600 w-5 text-center"></i>
+                                <span class="font-medium text-slate-700">历史订单流水</span>
+                            </div>
+                            <button onclick="exportData('orders')" class="text-xs bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg font-bold hover:bg-indigo-600 hover:text-white transition-all">导出</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. 客户咨询中心 -->
+
+        <!-- 退款审核面板 -->
+        <div id="panel-refund_requests" class="tab-panel hidden space-y-8">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800"><i class="fas fa-undo-alt mr-2 text-red-600"></i>待审核退款申请</h2>
+                    <button onclick="loadRefundRequests()" class="bg-slate-200 text-slate-600 px-3 py-1 rounded text-sm hover:bg-slate-300 transition-colors flex items-center gap-1">
+                        <i class="fas fa-sync-alt"></i> 刷新
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-500">
+                            <tr class="border-b">
+                                <th class="px-4 py-2 font-medium">申请时间</th>
+                                <th class="px-4 py-2 font-medium">客户</th>
+                                <th class="px-4 py-2 font-medium">订单单号</th>
+                                <th class="px-4 py-2 font-medium">申请金额</th>
+                                <th class="px-4 py-2 font-medium">退款原因</th>
+                                <th class="px-4 py-2 font-medium text-center">审核操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="refundRequestsTable" class="divide-y divide-slate-100">
+                            <!-- JS 动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 指派人员弹窗 -->
+    <div id="assignModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <h2 class="text-xl font-bold mb-4 text-slate-800">指派/改派服务员</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">选择服务员</label>
+                    <select id="staffSelect" class="w-full border rounded px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                        <!-- 选项由 JS 动态生成 -->
+                    </select>
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button onclick="closeAssignModal()" class="flex-1 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium">取消</button>
+                    <button onclick="confirmAssign()" class="flex-1 py-2 rounded-lg bg-indigo-600 text-white font-bold shadow-md hover:bg-indigo-700">确认指派</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 录入人员弹窗 -->
+    <div id="staffModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl">
+            <h2 id="staffModalTitle" class="text-xl font-bold mb-4 text-slate-800">录入服务员档案</h2>
+            <form id="staffForm" class="space-y-4">
+                <input type="hidden" id="sUserId">
+                <div class="grid grid-cols-2 gap-4">
+                    <div id="div_sUsername">
+                        <label class="block text-xs text-slate-500 mb-1">用户名/姓名</label>
+                        <input type="text" id="sUsername" required class="w-full border rounded px-3 py-2 text-sm outline-none">
+                    </div>
+                    <div id="div_sPassword">
+                        <label class="block text-xs text-slate-500 mb-1">登录密码</label>
+                        <input type="text" id="sPassword" required class="w-full border rounded px-3 py-2 text-sm outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">服务技能 (逗号分隔)</label>
+                    <input type="text" id="sSkills" placeholder="如: 家庭保洁,空调清洗" class="w-full border rounded px-3 py-2 text-sm outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">证书编号/健康证状态</label>
+                    <input type="text" id="sCerts" placeholder="已办/证书号" class="w-full border rounded px-3 py-2 text-sm outline-none">
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button type="button" onclick="closeStaffModal()" class="flex-1 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium">取消</button>
+                    <button type="submit" id="staffSubmitBtn" class="flex-1 py-2 rounded-lg bg-indigo-600 text-white font-bold shadow-md">保存档案</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 退款弹窗 -->
+    <div id="refundModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <h2 class="text-xl font-bold mb-4 text-slate-800"><i class="fas fa-undo-alt mr-2 text-red-600"></i>订单退款处理</h2>
+            <form id="refundForm" class="space-y-4">
+                <input type="hidden" id="refundOrderId">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">退款金额 (￥)</label>
+                    <input type="number" step="0.01" id="refundAmount" required class="w-full border rounded px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-red-500" placeholder="请输入退款金额">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">退款原因</label>
+                    <textarea id="refundReason" rows="3" class="w-full border rounded px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-red-500" placeholder="请输入退款理由..."></textarea>
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button type="button" onclick="closeRefundModal()" class="flex-1 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium">取消</button>
+                    <button type="submit" class="flex-1 py-2 rounded-lg bg-red-600 text-white font-bold shadow-md hover:bg-red-700">确认退款</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div id="customerModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl">
+            <h2 id="customerModalTitle" class="text-xl font-bold mb-4 text-slate-800">新增客户账号</h2>
+            <form id="customerForm" class="space-y-4">
+                <input type="hidden" id="cUserId">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">用户名/姓名</label>
+                        <input type="text" id="cUsername" required class="w-full border rounded px-3 py-2 text-sm outline-none">
+                    </div>
+                    <div id="div_cPassword">
+                        <label class="block text-xs text-slate-500 mb-1">登录密码</label>
+                        <input type="text" id="cPassword" required class="w-full border rounded px-3 py-2 text-sm outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">绑定公司ID</label>
+                    <input type="number" id="cCompanyId" value="1" class="w-full border rounded px-3 py-2 text-sm outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">有效期 (YYYY-MM-DD)</label>
+                    <input type="date" id="cExpiryDate" class="w-full border rounded px-3 py-2 text-sm outline-none">
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button type="button" onclick="closeCustomerModal()" class="flex-1 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium">取消</button>
+                    <button type="submit" id="customerSubmitBtn" class="flex-1 py-2 rounded-lg bg-indigo-600 text-white font-bold shadow-md">保存客户</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 优惠券创建弹窗 -->
+    <div id="couponModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl">
+            <h2 class="text-xl font-bold mb-4 text-slate-800"><i class="fas fa-ticket-alt mr-2 text-indigo-600"></i>发行新优惠券</h2>
+            <form id="couponForm" class="space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="col-span-2">
+                        <label class="block text-xs text-slate-500 mb-1">优惠券代码 (唯一)</label>
+                        <input type="text" id="cpCode" required class="w-full border rounded px-3 py-2 text-sm outline-none uppercase" placeholder="例如: YH2026">
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-xs text-slate-500 mb-1">描述</label>
+                        <input type="text" id="cpDesc" required class="w-full border rounded px-3 py-2 text-sm outline-none" placeholder="例如: 夏季特惠满100减20">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">类型</label>
+                        <select id="cpType" class="w-full border rounded px-3 py-2 text-sm outline-none">
+                            <option value="fixed">满减 (金额)</option>
+                            <option value="percent">打折 (比例)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">数值</label>
+                        <input type="number" step="0.01" id="cpValue" required class="w-full border rounded px-3 py-2 text-sm outline-none" placeholder="20 或 0.8">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">最低消费门槛 (￥)</label>
+                        <input type="number" step="0.01" id="cpMinSpend" value="0" class="w-full border rounded px-3 py-2 text-sm outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">有效期至</label>
+                        <input type="date" id="cpExpiry" class="w-full border rounded px-3 py-2 text-sm outline-none">
+                    </div>
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button type="button" onclick="closeCouponModal()" class="flex-1 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium">取消</button>
+                    <button type="submit" class="flex-1 py-2 rounded-lg bg-indigo-600 text-white font-bold shadow-md">立即发行</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 服务项目编辑弹窗 -->
+    <div id="serviceModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl">
+            <h2 id="serviceModalTitle" class="text-xl font-bold mb-4 text-slate-800">新增服务项目</h2>
+            <form id="serviceForm" class="space-y-4">
+                <input type="hidden" id="serviceId">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="col-span-2">
+                        <label class="block text-xs text-slate-500 mb-1">服务名称</label>
+                        <input type="text" id="serviceName" required class="w-full border rounded px-3 py-2 text-sm outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">分类</label>
+                        <input type="text" id="serviceCategory" required class="w-full border rounded px-3 py-2 text-sm outline-none" placeholder="如: 保洁">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">价格 (￥)</label>
+                        <input type="number" step="0.01" id="servicePrice" required class="w-full border rounded px-3 py-2 text-sm outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">预计用时</label>
+                        <input type="text" id="serviceDuration" required class="w-full border rounded px-3 py-2 text-sm outline-none" placeholder="如: 2小时">
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-xs text-slate-500 mb-1">服务描述</label>
+                        <textarea id="serviceDesc" rows="2" class="w-full border rounded px-3 py-2 text-sm outline-none"></textarea>
+                    </div>
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button type="button" onclick="closeServiceModal()" class="flex-1 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium">取消</button>
+                    <button type="submit" class="flex-1 py-2 rounded-lg bg-indigo-600 text-white font-bold shadow-md">保存服务</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        async function init() {
+            try {
+                const userRes = await fetch('/api/profile');
+                const userData = await userRes.json();
+                const displayUserName = userData.user ? (userData.user.nickname || userData.user.username) : (userData.nickname || userData.username || '管理员');
+                document.getElementById('userName').innerText = `管理员: ${displayUserName}`;
+
+                // 启动退款动态轮播轮询
+                startRefundTickerPolling();
+                // 启动消息未读数轮询
+                startAdminMessagePolling();
+
+                // 从本地存储恢复上次激活的 Tab
+                const savedTab = localStorage.getItem('activeAdminTab');
+                if (savedTab) {
+                    switchTab(savedTab);
+                }
+
+                loadStaff();
+                loadCustomers();
+                loadDispatchOrders();
+                loadAllOrders();
+                loadCoupons();
+                loadServices();
+                loadConfig();
+                loadPaymentConfig();
+                loadMessageList();
+                loadAnalysisChart();
+                loadRefundRequests();
+            } catch (e) { console.error('Init error:', e); }
+        }
+
+        function startRefundTickerPolling() {
+            updateRefundTicker();
+            setInterval(updateRefundTicker, 10000);
+        }
+
+        async function updateRefundTicker() {
+            try {
+                const res = await fetch('/api/admin/refund_requests?t=' + Date.now());
+                const data = await res.json();
+                const ticker = document.getElementById('refundTicker');
+                const content = document.getElementById('tickerContent');
+
+                if (data && data.length > 0) {
+                    const messages = data.map(r => `【退款申请】客户: ${r.customer_name} | 金额: ￥${r.amount.toFixed(2)} | 原因: ${r.reason || '未填写'}`).join(' &nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp; ');
+                    content.innerHTML = `<i class="fas fa-exclamation-circle mr-2"></i> ${messages} <i class="fas fa-exclamation-circle ml-2"></i>`;
+                    ticker.classList.remove('hidden');
+                } else {
+                    ticker.classList.add('hidden');
+                }
+            } catch (e) { console.error('Refund ticker error:', e); }
+        }
+
+        function startAdminMessagePolling() {
+            updateAdminUnreadCount();
+            setInterval(updateAdminUnreadCount, 5000);
+        }
+
+        async function updateAdminUnreadCount() {
+            try {
+                const res = await fetch('/api/messages/list');
+                const list = await res.json();
+                const totalUnread = list.reduce((sum, item) => sum + (item.unread_count || 0), 0);
+                const badge = document.getElementById('adminMsgBadge');
+                if (totalUnread > 0) {
+                    badge.innerText = totalUnread;
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            } catch (e) { console.error('Admin polling error:', e); }
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('border-indigo-600', 'text-indigo-600');
+                btn.classList.add('text-slate-500');
+            });
+            document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.add('hidden'));
+
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            if (activeBtn) {
+                activeBtn.classList.add('border-indigo-600', 'text-indigo-600');
+                activeBtn.classList.remove('text-slate-500');
+            }
+            const activePanel = document.getElementById(`panel-${tabId}`);
+            if (activePanel) {
+                activePanel.classList.remove('hidden');
+            }
+
+            // 将当前激活的 Tab ID 保存到本地存储
+            localStorage.setItem('activeAdminTab', tabId);
+        }
+
+        async function loadStaff() {
+            try {
+                const res = await fetch('/api/admin/staff?t=' + Date.now());
+                const data = await res.json();
+                const table = document.getElementById('staffTable');
+
+                // 更新结算页的服务员多选框列表
+                const settleContainer = document.getElementById('settle-staff-checkboxes');
+                if (settleContainer) {
+                    settleContainer.innerHTML = data.map(s => `
+                        <label class="flex items-center gap-2 cursor-pointer hover:bg-slate-100 p-1 rounded transition-colors">
+                            <input type="checkbox" name="settle-staff-id" value="${s.user_id}" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                            <span class="text-xs text-slate-700">${s.username}</span>
+                        </label>
+                    `).join('') || '<div class="text-xs text-slate-400 p-2">暂无服务员</div>';
+                }
+
+                const STATUS_MAP = {
+                    '0': '空闲',
+                    '1': '忙碌',
+                    '2': '休息'
+                };
+
+                table.innerHTML = data.map(s => {
+                    const skillsTags = s.skills ?
+                        (typeof s.skills === 'string' ? s.skills.split(',') : [])
+                        .map(tag => `<span class="bg-blue-100 text-blue-600 text-[10px] px-2 py-0.5 rounded-full mr-1">${tag}</span>`).join('')
+                        : '--';
+
+                    // 状态映射：优先尝试数字代码，如果不是数字则视为未知/乱码
+                    let statusText = '未知';
+                    const rawStatus = String(s.status || '');
+                    if (STATUS_MAP[rawStatus]) {
+                        statusText = STATUS_MAP[rawStatus];
+                    } else if (['空闲', '忙碌', '休息'].includes(rawStatus)) {
+                        statusText = rawStatus;
+                    }
+
+                    const balanceText = s.balance !== null ? s.balance.toFixed(2) : '0.00';
+                    const statusStyle = {
+                        '空闲': 'bg-green-100 text-green-700 border-green-200',
+                        '忙碌': 'bg-amber-100 text-amber-700 border-amber-200',
+                        '休息': 'bg-slate-100 text-slate-600 border-slate-200',
+                        '未知': 'bg-red-100 text-red-700 border-red-200'
+                    }[statusText] || 'bg-slate-100 text-slate-600 border-slate-200';
+
+                    return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-medium">${s.username}</td>
+                        <td class="px-4 py-3">
+                            ${skillsTags}
+                        </td>
+                        <td class="px-4 py-3 text-xs">${s.certs || '未提供'}</td>
+                        <td class="px-4 py-3">
+                            <button onclick="toggleStaffStatus(this)"
+                                    data-user-id="${s.user_id}"
+                                    data-status="${statusText}"
+                                    class="${statusStyle} text-[11px] font-bold px-2 py-0.5 rounded-full border transition-all hover:opacity-80 active:scale-95">
+                                ${statusText}
+                            </button>
+                        </td>
+                        <td class="px-4 py-3 font-mono text-xs">￥${balanceText}</td>
+                        <td class="px-4 py-3 text-center">
+                            <button onclick="openStaffEditModal(${s.user_id}, '${s.username}', '${(s.skills || '').replace(/'/g, "\\'")}', '${(s.certs || '').replace(/'/g, "\\'")}', '${(s.password || '').replace(/'/g, "\\'")}')" class="text-indigo-600 hover:text-indigo-800 text-xs font-bold mr-3">编辑</button>
+                            <button onclick="deleteStaff(${s.user_id})" class="text-red-600 hover:text-red-800 text-xs font-bold">删除</button>
+                        </td>
+                    </tr>`;
+                }).join('') || '<tr><td colspan="6" class="p-4 text-center text-slate-400">暂无服务员数据</td></tr>';
+            } catch (e) { console.error('Load staff error:', e); }
+        }
+
+        async function loadCustomers() {
+            try {
+                const res = await fetch('/api/admin/customers?t=' + Date.now());
+                const data = await res.json();
+                const table = document.getElementById('customerTable');
+
+                table.innerHTML = data.map(c => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-mono text-xs">${c.id}</td>
+                        <td class="px-4 py-3 font-medium">${c.username}</td>
+                        <td class="px-4 py-3 text-xs">${c.company_name || '未绑定'}</td>
+                        <td class="px-4 py-3 text-xs">${c.expiry_date || '永久'}</td>
+                        <td class="px-4 py-3 text-center">
+                            <button onclick="openCustomerEditModal(${c.id}, '${c.username}', ${c.company_id}, '${c.expiry_date || ''}', '${(c.password || '').replace(/'/g, "\\'")}')" class="text-indigo-600 hover:text-indigo-800 text-xs font-bold mr-3">编辑</button>
+                            <button onclick="deleteCustomer(${c.id})" class="text-red-600 hover:text-red-800 text-xs font-bold">删除</button>
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td colspan="5" class="p-4 text-center text-slate-400">暂无客户数据</td></tr>';
+            } catch (e) { console.error('Load customers error:', e); }
+        }
+
+        function openCustomerModal() {
+            document.getElementById('cUserId').value = '';
+            document.getElementById('div_cPassword').style.display = 'block';
+            document.getElementById('cPassword').required = true;
+            document.getElementById('customerModalTitle').innerText = '新增客户账号';
+            document.getElementById('customerModal').classList.remove('hidden');
+        }
+
+        function closeCustomerModal() { document.getElementById('customerModal').classList.add('hidden'); }
+
+        function openCustomerEditModal(userId, username, companyId, expiryDate, password) {
+            document.getElementById('cUserId').value = userId;
+            document.getElementById('cUsername').value = username;
+            document.getElementById('cCompanyId').value = companyId;
+            document.getElementById('cExpiryDate').value = expiryDate;
+            document.getElementById('cPassword').value = password || '';
+            document.getElementById('div_cPassword').style.display = 'block';
+            document.getElementById('cPassword').required = false;
+            document.getElementById('customerModalTitle').innerText = '编辑客户账号';
+            document.getElementById('customerModal').classList.remove('hidden');
+        }
+
+        async function deleteCustomer(userId) {
+            if (!confirm('确定要删除该客户账号吗？')) return;
+            try {
+                const res = await fetch('/api/admin/customers/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId })
+                });
+                if (res.ok) {
+                    alert('删除成功！');
+                    loadCustomers();
+                } else {
+                    alert('删除失败');
+                }
+            } catch (e) { alert('网络错误'); }
+        }
+
+        document.getElementById('customerForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const userId = document.getElementById('cUserId').value;
+            const isEdit = !!userId;
+            const data = {
+                username: document.getElementById('cUsername').value,
+                company_id: document.getElementById('cCompanyId').value,
+                expiry_date: document.getElementById('cExpiryDate').value
+            };
+
+            if (!isEdit) {
+                data.password = document.getElementById('cPassword').value;
+            } else {
+                data.user_id = userId;
+                const password = document.getElementById('cPassword').value;
+                if (password) {
+                    data.password = password;
+                }
+            }
+
+            const endpoint = isEdit ? '/api/admin/customers/update' : '/api/admin/create_customer';
+            try {
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (res.ok) {
+                    alert(isEdit ? '客户信息更新成功！' : '客户账号创建成功！');
+                    closeCustomerModal();
+                    loadCustomers();
+                } else {
+                    alert('保存失败');
+                }
+            } catch (e) { alert('网络错误'); }
+        };
+
+        async function loadServices() {
+            try {
+                const res = await fetch('/api/admin/services?t=' + Date.now());
+                const data = await res.json();
+                const table = document.getElementById('servicesTable');
+                table.innerHTML = data.map(s => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-medium">${s.name}</td>
+                        <td class="px-4 py-3 text-xs">${s.category}</td>
+                        <td class="px-4 py-3 font-mono text-xs">￥${s.price}</td>
+                        <td class="px-4 py-3 text-xs">${s.duration}</td>
+                        <td class="px-4 py-3 text-center">
+                            <button onclick="openServiceModal(${s.id}, '${s.name}', '${s.category}', ${s.price}, '${s.duration}', '${s.description || ''}')" class="text-indigo-600 hover:text-indigo-800 text-xs font-bold mr-2">编辑</button>
+                            <button onclick="deleteService(${s.id})" class="text-red-600 hover:text-red-800 text-xs font-bold">删除</button>
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td colspan="5" class="p-4 text-center text-slate-400">暂无服务项数据</td></tr>';
+            } catch (e) { console.error('Load services error:', e); }
+        }
+
+        async function loadConfig() {
+            try {
+                const res = await fetch('/api/admin/config?t=' + Date.now());
+                const data = await res.json();
+
+                // 1. 加载全局默认比例
+                const globalRate = data.find(item => item.key === 'commission_rate');
+                if (globalRate) {
+                    document.getElementById('config_commission_rate').value = globalRate.value;
+                }
+
+                const systemVersion = data.find(item => item.key === 'system_version');
+                if (systemVersion) {
+                    document.getElementById('config_system_version').value = systemVersion.value;
+                }
+
+                // 2. 加载 SMTP 配置
+                const smtpServer = data.find(item => item.key === 'smtp_server');
+                if (smtpServer) document.getElementById('config_smtp_server').value = smtpServer.value;
+                const smtpPort = data.find(item => item.key === 'smtp_port');
+                if (smtpPort) document.getElementById('config_smtp_port').value = smtpPort.value;
+                const smtpUser = data.find(item => item.key === 'smtp_user');
+                if (smtpUser) document.getElementById('config_smtp_user').value = smtpUser.value;
+                const smtpPass = data.find(item => item.key === 'smtp_password');
+                if (smtpPass) document.getElementById('config_smtp_password').value = smtpPass.value;
+
+                // 加载 短信配置
+                const smsKey = data.find(item => item.key === 'sms_api_key');
+                if (smsKey) document.getElementById('config_sms_api_key').value = smsKey.value;
+                const smsSecret = data.find(item => item.key === 'sms_api_secret');
+                if (smsSecret) document.getElementById('config_sms_api_secret').value = smsSecret.value;
+                const smsSign = data.find(item => item.key === 'sms_sign_name');
+                if (smsSign) document.getElementById('config_sms_sign_name').value = smsSign.value;
+                const smsTemp = data.find(item => item.key === 'sms_template_id');
+                if (smsTemp) document.getElementById('config_sms_template_id').value = smsTemp.value;
+
+                // 加载 注册校验配置 - 增强鲁棒性
+                const phoneReq = data.find(item => item.key === 'reg_phone_required');
+                if (phoneReq) {
+                    const val = String(phoneReq.value).toLowerCase();
+                    document.getElementById('config_reg_phone_required').checked = (val === 'true' || val === '1');
+                }
+                const emailReq = data.find(item => item.key === 'reg_email_required');
+                if (emailReq) {
+                    const val = String(emailReq.value).toLowerCase();
+                    document.getElementById('config_reg_email_required').checked = (val === 'true' || val === '1');
+                }
+
+                // 3. 提取所有类别并渲染 (用 try-catch 包裹，防止影响基础配置加载)
+                try {
+                    const servicesRes = await fetch('/api/admin/services');
+                    const services = await servicesRes.json();
+                    const categories = [...new Set(services.map(s => s.category))];
+
+                    const listContainer = document.getElementById('categoryCommissionList');
+                    listContainer.innerHTML = categories.map(cat => {
+                        const catConfig = data.find(item => item.key === `commission_rate_${cat}`);
+                        const val = catConfig ? catConfig.value : '';
+                        return `
+                            <div class="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200">
+                                <span class="text-sm font-medium text-slate-700">${cat}</span>
+                                <div class="flex items-center gap-2">
+                                    <input type="number" step="0.01" data-cat-key="commission_rate_${cat}" class="cat-commission-input w-20 px-2 py-1 border rounded text-right font-mono text-indigo-600" placeholder="跟随全局" value="${val}">
+                                    <span class="text-slate-500 text-xs">%</span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('') || '<p class="text-xs text-slate-400 text-center">暂无服务类别</p>';
+                } catch (serviceErr) {
+                    console.error('Load category commissions error:', serviceErr);
+                }
+
+            } catch (e) { console.error('Load config error:', e); }
+        }
+
+        async function loadPaymentConfig() {
+            try {
+                const res = await fetch('/api/admin/config?t=' + Date.now());
+                const data = await res.json();
+
+                document.querySelectorAll('.pay-config-input').forEach(input => {
+                    const key = input.dataset.payKey;
+                    const configItem = data.find(item => item.key === key);
+                    if (configItem) {
+                        input.value = configItem.value;
+                    }
+                });
+            } catch (e) { console.error('Load payment config error:', e); }
+        }
+
+        async function loadAnalysisChart() {
+            try {
+                const res = await fetch('/api/admin/demand_analysis?t=' + Date.now());
+                const data = await res.json();
+
+                if (!data || data.length === 0) {
+                    document.getElementById('analysisLegend').innerHTML = '<div class="text-center text-slate-400 py-10">暂无分析数据</div>';
+                    return;
+                }
+
+                const labels = data.map(item => item.name);
+                const counts = data.map(item => item.order_count);
+                const revenues = data.map(item => item.revenue);
+
+                const ctx = document.getElementById('demandChart').getContext('2d');
+
+                // 销毁旧图表防止重叠
+                if (window.myDemandChart) {
+                    window.myDemandChart.destroy();
+                }
+
+                window.myDemandChart = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: '订单量',
+                            data: counts,
+                            backgroundColor: [
+                                '#6366f1', '#10b981', '#f59e0b', '#ef4444',
+                                '#8b5cf6', '#ec4899', '#06b6d4', '#f97316'
+                            ],
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const index = context.dataIndex;
+                                        const item = data[index];
+                                        return ` 订单数: ${item.order_count} | 营收: ￥${item.revenue || 0}`;
+                                    }
+                                }
+                            }
+                        },
+                        cutout: '60%'
+                    }
+                });
+
+                // 生成详细图例
+                document.getElementById('analysisLegend').innerHTML = data.map((item, index) => `
+                    <div class="flex items-center justify-between p-2 hover:bg-slate-50 rounded-lg transition-colors border-b border-slate-100 last:border-0">
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 rounded-full" style="background-color: ${window.myDemandChart.data.datasets[0].backgroundColor[index % 8]}"></div>
+                            <span class="text-xs font-medium text-slate-700">${item.name}</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="text-[10px] text-slate-400">${item.category}</span>
+                            <span class="text-xs font-bold text-indigo-600">${item.order_count}单</span>
+                        </div>
+                    </div>
+                `).join('');
+
+            } catch (e) {
+                console.error('Load analysis chart error:', e);
+                document.getElementById('analysisLegend').innerHTML = '<div class="text-center text-red-400 py-10">数据加载失败</div>';
+            }
+        }
+
+        // --- 退款审核逻辑 ---
+        async function loadRefundRequests() {
+            try {
+                const res = await fetch('/api/admin/refund_requests?t=' + Date.now());
+                const data = await res.json();
+                const table = document.getElementById('refundRequestsTable');
+
+                table.innerHTML = data.map(r => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 text-xs">${r.created_at}</td>
+                        <td class="px-4 py-3 font-medium">${r.customer_name}</td>
+                        <td class="px-4 py-3 font-mono text-xs">#${r.order_id}</td>
+                        <td class="px-4 py-3 font-mono text-xs font-bold text-red-600">￥${r.amount.toFixed(2)}</td>
+                        <td class="px-4 py-3 text-xs text-slate-600">${r.reason || '未填写原因'}</td>
+                        <td class="px-4 py-3 text-center">
+                            <div class="flex justify-center gap-2">
+                                <button onclick="reviewRefund(${r.id}, 'approve')" class="px-3 py-1 bg-emerald-500 text-white rounded text-xs font-bold hover:bg-emerald-600 transition-colors">通过</button>
+                                <button onclick="reviewRefund(${r.id}, 'reject')" class="px-3 py-1 bg-slate-400 text-white rounded text-xs font-bold hover:bg-slate-500 transition-colors">拒绝</button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td colspan="6" class="p-4 text-center text-slate-400">暂无待审核退款申请</td></tr>';
+            } catch (e) { console.error('Load refund requests error:', e); }
+        }
+
+        async function reviewRefund(requestId, action) {
+            // action: 'approve' or 'reject'
+            if (!confirm(`确定要${action === 'approve' ? '通过' : '拒绝'}该退款申请吗？`)) return;
+            try {
+                const res = await fetch('/api/admin/refund_requests/review', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        request_id: requestId,
+                        action: action
+                    })
+                });
+                const result = await res.json();
+                if (res.ok) {
+                    alert(`审核${action === 'approve' ? '通过' : '拒绝'}成功！`);
+                    loadRefundRequests();
+                    loadAllOrders();
+                } else {
+                    alert('审核失败: ' + (result.message || '未知错误'));
+                }
+            } catch (e) { alert('网络错误'); }
+        }
+
+        // --- 退款处理逻辑 (管理员直接退款) ---
+        function openRefundModal(orderId, amount) {
+            document.getElementById('refundOrderId').value = orderId;
+            document.getElementById('refundAmount').value = amount;
+            document.getElementById('refundReason').value = '';
+            document.getElementById('refundModal').classList.remove('hidden');
+        }
+
+        function closeRefundModal() {
+            document.getElementById('refundModal').classList.add('hidden');
+        }
+
+        document.getElementById('refundForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const orderId = document.getElementById('refundOrderId').value;
+            const amount = document.getElementById('refundAmount').value;
+            const reason = document.getElementById('refundReason').value;
+
+            if (!orderId || !amount) {
+                alert('请填写退款金额');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/admin/orders/refund', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        order_id: parseInt(orderId),
+                        amount: parseFloat(amount),
+                        reason: reason
+                    })
+                });
+
+                const result = await res.json();
+                if (res.ok) {
+                    alert('退款处理成功！已更新订单状态并结算佣金。');
+                    closeRefundModal();
+                    loadAllOrders();
+                    loadDispatchOrders();
+                } else {
+                    alert('退款失败: ' + (result.message || '未知错误'));
+                }
+            } catch (e) {
+                console.error('Refund error:', e);
+                alert('网络错误，请稍后重试');
+            }
+        };
+
+        document.getElementById('configForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const configData = {};
+
+            // 1. 获取普通文本/数字输入
+            configData['system_version'] = document.getElementById('config_system_version').value;
+            configData['commission_rate'] = document.getElementById('config_commission_rate').value;
+
+            // 2. 获取类别佣金 (动态生成的输入框)
+            document.querySelectorAll('.cat-commission-input').forEach(input => {
+                configData[input.dataset.catKey] = input.value;
+            });
+
+            // 3. 获取 SMTP 配置
+            configData['smtp_server'] = document.getElementById('config_smtp_server').value;
+            configData['smtp_port'] = document.getElementById('config_smtp_port').value;
+            configData['smtp_user'] = document.getElementById('config_smtp_user').value;
+            configData['smtp_password'] = document.getElementById('config_smtp_password').value;
+
+            // 4. 获取 短信配置
+            configData['sms_api_key'] = document.getElementById('config_sms_api_key').value;
+            configData['sms_api_secret'] = document.getElementById('config_sms_api_secret').value;
+            configData['sms_sign_name'] = document.getElementById('config_sms_sign_name').value;
+            configData['sms_template_id'] = document.getElementById('config_sms_template_id').value;
+
+            // 5. 获取 注册校验配置 (确保发送小写字符串 'true'/'false')
+            configData['reg_phone_required'] = document.getElementById('config_reg_phone_required').checked ? 'true' : 'false';
+            configData['reg_email_required'] = document.getElementById('config_reg_email_required').checked ? 'true' : 'false';
+
+            try {
+                const res = await fetch('/api/admin/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(configData)
+                });
+                if (res.ok) {
+                    alert('系统配置保存成功！');
+                    loadConfig();
+                } else {
+                    alert('保存失败');
+                }
+            } catch (e) {
+                console.error('Save config error:', e);
+                alert('网络错误');
+            }
+        };
+
+        // --- 薪资结算逻辑 ---
+        function toggleSettleStaffAll() {
+            const checkboxes = document.querySelectorAll('input[name="settle-staff-id"]');
+            if (checkboxes.length === 0) return;
+
+            const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+            checkboxes.forEach(cb => cb.checked = !allChecked);
+        }
+
+        async function generateSettlement() {
+            const staffIds = Array.from(document.querySelectorAll('input[name="settle-staff-id"]:checked')).map(cb => cb.value);
+            const startDate = document.getElementById('settle-start-date').value;
+            const endDate = document.getElementById('settle-end-date').value;
+
+            if (staffIds.length === 0 || !startDate || !endDate) {
+                alert('请完整选择服务员及结算时间区间');
+                return;
+            }
+
+            try {
+                const summariesContainer = document.getElementById('settlement-summaries');
+                const detailsContainer = document.getElementById('settlement-details-container');
+
+                summariesContainer.innerHTML = '';
+                detailsContainer.innerHTML = '';
+
+                let totalBatchAmount = 0;
+
+                for (const staffId of staffIds) {
+                    const res = await fetch(`/api/admin/staff/settlement?staff_id=${staffId}&start_date=${startDate}&end_date=${endDate}`);
+                    const data = await res.json();
+
+                    if (data.status === 'error') continue;
+
+                    totalBatchAmount += data.total_commission;
+
+                    // 1. 添加汇总卡片
+                    summariesContainer.innerHTML += `
+                        <div class="flex justify-between items-center p-4 bg-indigo-50 rounded-xl border border-indigo-100">
+                            <div class="text-sm text-indigo-800">
+                                <span class="font-bold">${data.staff_name}</span> 的结算单
+                                <span class="mx-2">|</span>
+                                <span>${startDate} 至 ${endDate}</span>
+                            </div>
+                            <div class="text-lg font-bold text-indigo-600">
+                                ￥${data.total_commission.toFixed(2)}
+                            </div>
+                        </div>`;
+
+                    // 2. 添加详情表格
+                    const tableHtml = `
+                        <div class="space-y-2">
+                            <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2">
+                                <i class="fas fa-list-ul text-indigo-500"></i> ${data.staff_name} 的订单明细
+                            </h3>
+                            <div class="overflow-x-auto border border-slate-200 rounded-lg">
+                                <table class="w-full text-left text-sm">
+                                    <thead class="bg-slate-50 text-slate-500">
+                                        <tr>
+                                            <th class="px-4 py-2 border-b font-medium">订单单号</th>
+                                            <th class="px-4 py-2 border-b font-medium">服务项目</th>
+                                            <th class="px-4 py-2 border-b font-medium">完工时间</th>
+                                            <th class="px-4 py-2 border-b font-medium">订单金额</th>
+                                            <th class="px-4 py-2 border-b font-medium">佣金比例</th>
+                                            <th class="px-4 py-2 border-b font-medium text-right">应结金额</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        ${data.details.map(row => `
+                                            <tr class="hover:bg-slate-50">
+                                                <td class="px-4 py-3 font-mono text-xs">#${row.order_id}</td>
+                                                <td class="px-4 py-3 font-medium">${row.service_name}</td>
+                                                <td class="px-4 py-3 text-xs">${row.completed_at}</td>
+                                                <td class="px-4 py-3 font-mono text-xs">￥${row.total_price}</td>
+                                                <td class="px-4 py-3 text-xs text-center">${(row.commission_rate * 100).toFixed(0)}%</td>
+                                                <td class="px-4 py-3 font-mono text-xs text-right font-bold text-indigo-600">￥${row.commission.toFixed(2)}</td>
+                                            </tr>
+                                        `).join('') || '<tr><td colspan="6" class="p-4 text-center text-slate-400">该时段内无已完成订单</td></tr>'}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>`;
+                    detailsContainer.innerHTML += tableHtml;
+                }
+
+                // 在汇总区域顶部插入总计
+                if (staffIds.length > 1) {
+                    summariesContainer.insertAdjacentHTML('afterbegin', `
+                        <div class="flex justify-between items-center p-4 bg-slate-800 text-white rounded-xl shadow-md">
+                            <div class="text-sm font-bold">本次选择合计 (${staffIds.length}人)</div>
+                            <div class="text-xl font-black text-amber-400">￥${totalBatchAmount.toFixed(2)}</div>
+                        </div>`);
+                }
+
+                document.getElementById('settlement-result').classList.remove('hidden');
+            } catch (e) {
+                console.error('Settlement error:', e);
+                alert('获取结算数据失败');
+            }
+        }
+
+        function exportSettlementExcel() {
+            const staffIds = Array.from(document.querySelectorAll('input[name="settle-staff-id"]:checked')).map(cb => cb.value);
+            const startDate = document.getElementById('settle-start-date').value;
+            const endDate = document.getElementById('settle-end-date').value;
+
+            if (staffIds.length === 0 || !startDate || !endDate) {
+                alert('请完整选择服务员及结算时间区间');
+                return;
+            }
+
+            const idsParam = staffIds.join(',');
+            window.location.href = `/api/admin/staff/export_settlement?staff_id=${idsParam}&start_date=${startDate}&end_date=${endDate}`;
+        }
+
+        // --- 管理员聊天逻辑 ---
+        let adminChatTargetId = null;
+        let adminChatInterval = null;
+
+        async function loadMessageList() {
+            try {
+                const res = await fetch('/api/messages/list?t=' + Date.now());
+                const list = await res.json();
+                const container = document.getElementById('adminMessageList');
+                container.innerHTML = list.map(item => `
+                    <div onclick="openAdminChat(${item.sender_id}, '${item.username}')" class="p-4 border-b cursor-pointer hover:bg-white transition-colors relative">
+                        <div class="font-bold text-sm text-slate-800">${item.username}</div>
+                        <div class="text-xs text-slate-500 truncate">${item.last_msg || '暂无消息'}</div>
+                        ${item.unread_count > 0 ? `<span class="absolute top-4 right-4 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center">${item.unread_count}</span>` : ''}
+                    </div>
+                `).join('') || '<div class="p-4 text-center text-slate-400 text-xs">暂无咨询消息</div>';
+            } catch (e) { console.error('Load admin msg list error:', e); }
+        }
+
+        async function openAdminChat(targetId, username) {
+            adminChatTargetId = targetId;
+            document.getElementById('adminChatDetail').classList.remove('hidden');
+            document.getElementById('adminChatHeader').innerText = `正在回复: ${username}`;
+
+            // 标记为已读
+            await fetch('/api/messages/read', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sender_id: targetId })
+            });
+
+            loadAdminMessages();
+            if (!adminChatInterval) {
+                adminChatInterval = setInterval(loadAdminMessages, 3000);
+            }
+        }
+
+        async function loadAdminMessages() {
+            if (!adminChatTargetId) return;
+            try {
+                const res = await fetch(`/api/messages/chat/${adminChatTargetId}`);
+                const messages = await res.json();
+                const container = document.getElementById('adminChatMessages');
+
+                container.innerHTML = messages.map(m => {
+                    // 识别发送者角色
+                    let roleLabel = '';
+                    if (m.sender_id == adminChatTargetId) {
+                        // 客户发送的消息，根据 receiver_id 和 receiver_role 判断发送给谁
+                        if (m.receiver_role === 'staff') {
+                            roleLabel = '<span class="bg-emerald-100 text-emerald-700 text-[9px] px-1 rounded mr-1">发给服务员</span>';
+                        } else if (m.receiver_role === 'admin' || m.receiver_id == 0) {
+                            roleLabel = '<span class="bg-indigo-100 text-indigo-700 text-[9px] px-1 rounded mr-1">发给客服</span>';
+                        } else {
+                            roleLabel = '<span class="bg-slate-100 text-slate-700 text-[9px] px-1 rounded mr-1">普通消息</span>';
+                        }
+                    } else if (m.sender_id == 0 || m.sender_id == 1) { // 假设 1 是管理员ID，或根据实际逻辑
+                        roleLabel = '<span class="bg-indigo-200 text-indigo-700 text-[9px] px-1 rounded mr-1">客服</span>';
+                    } else {
+                        roleLabel = '<span class="bg-emerald-200 text-emerald-700 text-[9px] px-1 rounded mr-1">服务员</span>';
+                    }
+
+                    return `
+                    <div class="flex ${m.sender_id == adminChatTargetId ? 'justify-start' : 'justify-end'}">
+                        <div class="${m.sender_id == adminChatTargetId ? 'bg-white border text-slate-800 rounded-r-lg rounded-tl-lg' : 'bg-indigo-600 text-white rounded-l-lg rounded-tr-lg'} px-3 py-2 shadow-sm max-w-[80%]">
+                            <div class="text-[10px] mb-1 opacity-80">${roleLabel}</div>
+                            ${m.content}
+                            <div class="text-[9px] ${m.sender_id == adminChatTargetId ? 'text-slate-400' : 'text-indigo-200'} text-right mt-1">
+                                ${m.created_at.split(' ')[1]}
+                            </div>
+                        </div>
+                    </div>`;
+                }).join('');
+                container.scrollTop = container.scrollHeight;
+            } catch (e) { console.error('Load admin chat error:', e); }
+        }
+
+        async function sendAdminMessage() {
+            const input = document.getElementById('adminChatInput');
+            const content = input.value.trim();
+            if (!content || !adminChatTargetId) return;
+
+            try {
+                const res = await fetch('/api/messages/send', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        receiver_id: adminChatTargetId,
+                        receiver_role: 'customer',
+                        content: content
+                    })
+                });
+                if (res.ok) {
+                    input.value = '';
+                    loadAdminMessages();
+                    loadMessageList(); // 发送消息后，刷新左侧列表以更新未读状态
+                }
+            } catch (e) { alert('发送失败'); }
+        }
+
+
+        async function loadDispatchOrders() {
+            try {
+                const res = await fetch('/api/admin/dispatch_orders?t=' + Date.now());
+                const data = await res.json();
+                const table = document.getElementById('dispatchTable');
+                const now = new Date();
+
+                table.innerHTML = data.map(o => {
+                    // 超时预警逻辑：状态为“待接单”且创建时间超过30分钟
+                    let rowClass = "hover:bg-slate-50";
+                    let warningTag = "";
+
+                    if (o.status === '待接单' && o.created_at) {
+                        const createdAt = new Date(o.created_at);
+                        const diffMinutes = (now - createdAt) / (1000 * 60);
+                        if (diffMinutes > 30) {
+                            rowClass = "bg-red-50 hover:bg-red-100";
+                            warningTag = `<span class="ml-2 animate-blink bg-red-600 text-white text-[9px] px-1.5 py-0.5 rounded font-bold">超时预警</span>`;
+                        }
+                    }
+
+                    return `
+                        <tr class="${rowClass}">
+                            <td class="px-4 py-3 text-center"><input type="checkbox" class="order-checkbox" value="${o.id}"></td>
+                            <td class="px-4 py-3 font-mono text-xs">#${o.id}</td>
+                            <td class="px-4 py-3 font-medium">${o.service_name}</td>
+                            <td class="px-4 py-3 text-xs">${o.appointment_time}</td>
+                            <td class="px-4 py-3">
+                                <span class="${o.status === '待接单' ? 'bg-amber-100 text-amber-600' : 'bg-blue-100 text-blue-600'} text-[10px] px-2 py-0.5 rounded-full font-bold">${o.status}</span>
+                                ${warningTag}
+                            </td>
+                            <td class="px-4 py-3 text-sm font-medium text-slate-700">${o.staff_name || '--'}</td>
+                            <td class="px-4 py-3 text-center">
+                                <div class="flex justify-center gap-2">
+                                    ${o.status === '待接单' ? `<button onclick="assignOrder(${o.id})" class="bg-indigo-100 text-indigo-600 px-2 py-1 rounded text-xs font-bold hover:bg-indigo-200">指派</button>` : `<button onclick="assignOrder(${o.id})" class="bg-amber-100 text-amber-600 px-2 py-1 rounded text-xs font-bold hover:bg-amber-200">改派</button>`}
+                                    ${(o.status === '待接单' || o.status === '已完成' || o.status === '服务中') ? `<button onclick="openRefundModal(${o.id}, ${o.actual_amount || o.total_price})" class="bg-red-50 text-red-600 px-2 py-1 rounded text-xs font-bold hover:bg-red-100">退款</button>` : ''}
+                                </div>
+                            </td>
+                        </tr>`;
+                }).join('') || '<tr><td colspan="7" class="p-4 text-center text-slate-400">暂无待调度订单</td></tr>';
+            } catch (e) { console.error('Load dispatch error:', e); }
+        }
+
+        function exportOrdersExcel() {
+            const params = new URLSearchParams({
+                start_date: document.getElementById('filter-start-date').value,
+                end_date: document.getElementById('filter-end-date').value,
+                order_id: document.getElementById('filter-order-id').value,
+                customer_name: document.getElementById('filter-customer').value,
+                service_name: document.getElementById('filter-service').value,
+                staff_name: document.getElementById('filter-staff').value,
+                status: document.getElementById('filter-status').value,
+                min_amount: document.getElementById('filter-min-amount').value,
+                max_amount: document.getElementById('filter-max-amount').value,
+            });
+            window.location.href = `/api/admin/orders/export_excel?${params.toString()}`;
+        }
+
+        function toggleSelectAll(source) {
+            document.querySelectorAll('.order-checkbox').forEach(cb => cb.checked = source.checked);
+        }
+
+        async function batchDeleteOrders(type = 'dispatch') {
+            const checkboxClass = type === 'all' ? '.all-order-checkbox' : '.order-checkbox';
+            const selected = Array.from(document.querySelectorAll(`${checkboxClass}:checked`)).map(cb => parseInt(cb.value));
+            if (selected.length === 0) {
+                alert('请先选择要删除的订单');
+                return;
+            }
+            if (!confirm(`确定要批量删除选中的 ${selected.length} 个订单吗？此操作不可撤销。`)) return;
+            try {
+                const res = await fetch('/api/admin/orders/batch_delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ order_ids: selected })
+                });
+                const result = await res.json();
+                if (res.ok) {
+                    alert(result.message);
+                    loadDispatchOrders();
+                    if (type === 'all') loadAllOrders();
+                } else {
+                    alert(result.message || '删除失败');
+                }
+            } catch (e) { alert('网络错误'); }
+        }
+
+
+        let currentOrderPage = 1;
+        const PAGE_SIZE = 20;
+
+        async function loadAllOrders() {
+            try {
+                const params = new URLSearchParams({
+                    start_date: document.getElementById('filter-start-date').value,
+                    end_date: document.getElementById('filter-end-date').value,
+                    order_id: document.getElementById('filter-order-id').value,
+                    customer_name: document.getElementById('filter-customer').value,
+                    service_name: document.getElementById('filter-service').value,
+                    staff_name: document.getElementById('filter-staff').value,
+                    status: document.getElementById('filter-status').value,
+                    min_amount: document.getElementById('filter-min-amount').value,
+                    max_amount: document.getElementById('filter-max-amount').value,
+                    page: currentOrderPage,
+                    page_size: PAGE_SIZE
+                });
+
+                const res = await fetch(`/api/admin/all_orders?t=${Date.now()}&${params.toString()}`);
+                const data = await res.json();
+                const orders = data.orders;
+                const total = data.total;
+
+                // 计算合计金额和行数 (仅计算当前页)
+                let sumOrder = 0;
+                let sumActual = 0;
+                orders.forEach(o => {
+                    sumOrder += parseFloat(o.total_price || 0);
+                    sumActual += parseFloat(o.actual_amount || o.total_price || 0);
+                });
+                document.getElementById('total-order-amount').innerText = `当前页合计: ￥${sumOrder.toFixed(2)}`;
+                document.getElementById('total-actual-amount').innerText = `当前页实付: ￥${sumActual.toFixed(2)}`;
+                document.getElementById('total-order-count').innerText = `当前页: ${orders.length} 条`;
+
+                const table = document.getElementById('allOrdersTable');
+                table.innerHTML = orders.map(o => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 text-center"><input type="checkbox" class="all-order-checkbox" value="${o.id}" onchange="updateSelectedSummary()"></td>
+                        <td class="px-4 py-3 font-mono text-xs">#${o.id}</td>
+                        <td class="px-4 py-3 text-xs">${o.customer_name}</td>
+                        <td class="px-4 py-3 font-medium">${o.service_name}</td>
+                        <td class="px-4 py-3 text-xs">${o.appointment_time}</td>
+                        <td class="px-4 py-3 font-mono text-xs">￥${o.total_price}</td>
+                        <td class="px-4 py-3 font-mono text-xs text-indigo-600 font-bold">￥${o.actual_amount || o.total_price}</td>
+                        <td class="px-4 py-3 text-xs">
+                            ${o.payment_method === 'alipay' ? '<span class="text-blue-600 font-medium"><i class="fab fa-alipay mr-1"></i>支付宝</span>' :
+                              o.payment_method === 'wechat' ? '<span class="text-green-600 font-medium"><i class="fab fa-weixin mr-1"></i>微信支付</span>' :
+                              o.payment_method === 'mock' ? '<span class="text-slate-400">模拟支付</span>' :
+                              o.payment_method || '--'}
+                        </td>
+                        <td class="px-4 py-3 text-xs">${o.coupon_code || '--'}</td>
+                        <td class="px-4 py-3">
+                            <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                                o.status === '待支付' ? 'bg-red-100 text-red-600' :
+                                o.status === '待接单' ? 'bg-amber-100 text-amber-600' :
+                                o.status === '服务中' ? 'bg-blue-100 text-blue-600' :
+                                o.status === '已删除' ? 'bg-slate-100 text-slate-500' : 'bg-green-100 text-green-600'
+                            }">${o.status}</span>
+                        </td>
+                        <td class="px-4 py-3 text-sm font-medium text-slate-700">${o.staff_name || '--'}</td>
+                        <td class="px-4 py-3 text-center">
+                            <div class="flex justify-center gap-2">
+                                ${(o.status === '待接单' || o.status === '已完成') ? `<button onclick="openRefundModal(${o.id}, ${o.actual_amount || o.total_price})" class="bg-red-50 text-red-600 px-2 py-1 rounded text-xs font-bold hover:bg-red-100 mr-2">退款</button>` : ''}
+                                ${o.photo_before ? `<a href="/uploads/${o.photo_before}" target="_blank" class="w-10 h-10 rounded border overflow-hidden hover:opacity-80 transition-opacity" title="服务前"><img src="/uploads/${o.photo_before}" class="w-full h-full object-cover"></a>` : ''}
+                                ${o.photo_after ? `<a href="/uploads/${o.photo_after}" target="_blank" class="w-10 h-10 rounded border overflow-hidden hover:opacity-80 transition-opacity" title="服务后"><img src="/uploads/${o.photo_after}" class="w-full h-full object-cover"></a>` : ''}
+                                ${!o.photo_before && !o.photo_after ? '<span class="text-slate-300 text-xs">无照片</span>' : ''}
+                            </div>
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td colspan="11" class="p-4 text-center text-slate-400">暂无订单记录</td></tr>';
+
+                // 更新分页 UI
+                const totalPages = Math.ceil(total / PAGE_SIZE);
+                document.getElementById('pagination-info').innerText = `共 ${total} 条记录`;
+                document.getElementById('pagination-current').innerText = `第 ${currentOrderPage} / ${totalPages || 1} 页`;
+                document.getElementById('btn-prev').disabled = currentOrderPage <= 1;
+                document.getElementById('btn-next').disabled = currentOrderPage >= totalPages;
+
+            } catch (e) { console.error('Load all orders error:', e); }
+        }
+
+        function changePage(delta) {
+            currentOrderPage += delta;
+            loadAllOrders();
+        }
+
+        function resetOrderFilters() {
+            document.getElementById('filter-start-date').value = '';
+            document.getElementById('filter-end-date').value = '';
+            document.getElementById('filter-order-id').value = '';
+            document.getElementById('filter-customer').value = '';
+            document.getElementById('filter-service').value = '';
+            document.getElementById('filter-staff').value = '';
+            document.getElementById('filter-status').value = '';
+            document.getElementById('filter-min-amount').value = '';
+            document.getElementById('filter-max-amount').value = '';
+            currentOrderPage = 1;
+            loadAllOrders();
+        }
+
+        async function loadCoupons() {
+            try {
+                // 这里的接口需要后端支持，如果尚未实现，我们可以使用一个简单的列表或先通过 console 提示
+                // 暂且假设后端增加一个 /api/admin/coupons 接口，或者我们先实现创建逻辑
+                const res = await fetch('/api/admin/coupons?t=' + Date.now());
+                const data = await res.json();
+                const table = document.getElementById('couponTable');
+                table.innerHTML = data.map(c => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-mono font-bold text-indigo-600">${c.code}</td>
+                        <td class="px-4 py-3 text-xs">${c.description}</td>
+                        <td class="px-4 py-3 text-xs">${c.type === 'fixed' ? '满减' : '打折'}</td>
+                        <td class="px-4 py-3 font-mono text-xs">￥${c.value}</td>
+                        <td class="px-4 py-3 font-mono text-xs">￥${c.min_spend}</td>
+                        <td class="px-4 py-3 text-xs">${c.expiry_date || '永久'}</td>
+                        <td class="px-4 py-3 text-center">
+                            <button onclick="deleteCoupon(${c.id})" class="text-red-600 hover:text-red-800 text-xs font-bold">删除</button>
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td colspan="7" class="p-4 text-center text-slate-400">暂无优惠券数据</td></tr>';
+            } catch (e) {
+                document.getElementById('couponTable').innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">券库列表接口开发中，但您可以直接创建新券</td></tr>';
+            }
+        }
+
+        function openCouponModal() {
+            document.getElementById('couponModal').classList.remove('hidden');
+        }
+
+        function closeCouponModal() {
+            document.getElementById('couponModal').classList.add('hidden');
+        }
+
+        document.getElementById('couponForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const data = {
+                code: document.getElementById('cpCode').value.toUpperCase(),
+                description: document.getElementById('cpDesc').value,
+                type: document.getElementById('cpType').value,
+                value: parseFloat(document.getElementById('cpValue').value),
+                min_spend: parseFloat(document.getElementById('cpMinSpend').value),
+                expiry_date: document.getElementById('cpExpiry').value
+            };
+            try {
+                const res = await fetch('/api/admin/coupons/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (res.ok) {
+                    alert('优惠券发行成功！客户现在可以使用代码 ' + data.code + ' 领取。');
+                    closeCouponModal();
+                    loadCoupons();
+                } else {
+                    const err = await res.json();
+                    alert('发行失败: ' + err.message);
+                }
+            } catch (e) { alert('网络错误'); }
+        };
+
+        async function deleteCoupon(id) {
+            if (!confirm('确定要删除这张优惠券吗？已领取的券仍可使用，但新用户无法再领取。')) return;
+            try {
+                const res = await fetch(`/api/admin/coupons/delete/${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    alert('删除成功！');
+                    loadCoupons();
+                } else {
+                    alert('删除失败');
+                }
+            } catch (e) { alert('网络错误'); }
+        }
+
+        function toggleSelectAllOrders(source) {
+            document.querySelectorAll('.all-order-checkbox').forEach(cb => cb.checked = source.checked);
+            updateSelectedSummary();
+        }
+
+        function updateSelectedSummary() {
+            const selected = Array.from(document.querySelectorAll('.all-order-checkbox:checked'));
+            const count = selected.length;
+
+            let sumOrder = 0;
+            let sumActual = 0;
+
+            selected.forEach(cb => {
+                const row = cb.closest('tr');
+                const cells = row.cells;
+                // 订单金额在第 6 列 (index 5), 实付金额在第 7 列 (index 6)
+                const orderPrice = cells[5].innerText.replace('￥', '');
+                const actualPrice = cells[6].innerText.replace('￥', '');
+                sumOrder += parseFloat(orderPrice || 0);
+                sumActual += parseFloat(actualPrice || 0);
+            });
+
+            const countEl = document.getElementById('total-order-count');
+            const orderEl = document.getElementById('total-order-amount');
+            const actualEl = document.getElementById('total-actual-amount');
+
+            if (count > 0) {
+                countEl.innerText = `选中: ${count} 条`;
+                orderEl.innerText = `选中计: ￥${sumOrder.toFixed(2)}`;
+                actualEl.innerText = `选中计: ￥${sumActual.toFixed(2)}`;
+                countEl.classList.replace('text-indigo-600', 'text-orange-600');
+                orderEl.classList.replace('text-indigo-600', 'text-orange-600');
+                actualEl.classList.replace('text-indigo-600', 'text-orange-600');
+            } else {
+                // 恢复为全量合计，由 loadAllOrders 重新触发或手动调用
+                loadAllOrders();
+            }
+        }
+
+
+
+        // 服务项目管理逻辑
+        function openServiceModal(id = null, name = '', category = '', price = '', duration = '', desc = '') {
+            document.getElementById('serviceId').value = id || '';
+            document.getElementById('serviceName').value = name;
+            document.getElementById('serviceCategory').value = category;
+            document.getElementById('servicePrice').value = price;
+            document.getElementById('serviceDuration').value = duration;
+            document.getElementById('serviceDesc').value = desc;
+            document.getElementById('serviceModalTitle').innerText = id ? '编辑服务项目' : '新增服务项目';
+            document.getElementById('serviceModal').classList.remove('hidden');
+        }
+
+        function closeServiceModal() {
+            document.getElementById('serviceModal').classList.add('hidden');
+        }
+
+        document.getElementById('serviceForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const data = {
+                id: document.getElementById('serviceId').value,
+                name: document.getElementById('serviceName').value,
+                category: document.getElementById('serviceCategory').value,
+                price: document.getElementById('servicePrice').value,
+                duration: document.getElementById('serviceDuration').value,
+                description: document.getElementById('serviceDesc').value
+            };
+            try {
+                const res = await fetch('/api/admin/services/update', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (res.ok) {
+                    alert('保存成功！');
+                    closeServiceModal();
+                    loadServices();
+                    loadConfig();
+                } else {
+                    alert('保存失败');
+                }
+            } catch (e) { alert('网络错误'); }
+        };
+
+        async function deleteService(id) {
+            if (!confirm('确定要删除该服务项吗？这将影响到后续的预约。')) return;
+            try {
+                const res = await fetch('/api/admin/services/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id })
+                });
+                if (res.ok) {
+                    alert('删除成功！');
+                    loadServices();
+                }
+            } catch (e) { alert('删除失败'); }
+        }
+
+        async function exportData(target) {
+            try {
+                const res = await fetch(`/api/admin/export_data?target=${target}`);
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.message || '导出失败');
+                }
+
+                const result = await res.json();
+                const data = JSON.stringify(result.data, null, 4);
+                const blob = new Blob([data], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+
+                const a = document.createElement('a');
+                const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+                a.href = url;
+                a.download = `yh_backup_${target}_${timestamp}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                const toast = document.getElementById('statusToast');
+                toast.classList.remove('hidden');
+                setTimeout(() => toast.classList.add('hidden'), 3000);
+
+            } catch (e) {
+                alert('导出出错: ' + e.message);
+            }
+        }
+
+                // 系统配置管理
+        // 已删除重复定义，保留 1207 行的完整版本
+
+        document.getElementById('paymentConfigForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const config = {};
+            document.querySelectorAll('.pay-config-input').forEach(input => {
+                const key = input.dataset.payKey;
+                const val = input.value;
+                if (val) {
+                    config[key] = val;
+                }
+            });
+            try {
+                const res = await fetch('/api/admin/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(config)
+                });
+                if (res.ok) {
+                    alert('支付配置更新成功！');
+                } else {
+                    alert('更新失败');
+                }
+            } catch (e) { alert('网络错误'); }
+        };
+
+        async function assignOrder(orderId) {
+            try {
+                const res = await fetch('/api/admin/staff');
+                const staffList = await res.json();
+                const select = document.getElementById('staffSelect');
+
+                const STATUS_MAP = {
+                    '0': '空闲',
+                    '1': '忙碌',
+                    '2': '休息'
+                };
+
+                select.innerHTML = staffList.map(s => {
+                    const rawStatus = String(s.status || '');
+                    const statusText = STATUS_MAP[rawStatus] || (['空闲', '忙碌', '休息'].includes(rawStatus) ? rawStatus : '未知');
+                    return `<option value="${s.user_id}">${s.username} [${statusText}]</option>`;
+                }).join('');
+
+                window.currentAssignOrderId = orderId;
+                document.getElementById('assignModal').classList.remove('hidden');
+            } catch (e) {
+                alert('获取服务员列表失败');
+            }
+        }
+
+        function closeAssignModal() {
+            document.getElementById('assignModal').classList.add('hidden');
+        }
+
+        async function confirmAssign() {
+            const orderId = window.currentAssignOrderId;
+            const staffId = document.getElementById('staffSelect').value;
+            if (!orderId || !staffId) return;
+
+            try {
+                const res = await fetch('/api/admin/assign_order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ order_id: orderId, staff_id: staffId })
+                });
+                const result = await res.json();
+                if (result.status === 'success') {
+                    alert('指派成功！');
+                    closeAssignModal();
+                    loadDispatchOrders();
+                } else {
+                    alert(result.message || '指派失败');
+                }
+            } catch (e) { alert('网络错误'); }
+        }
+
+        async function toggleStaffStatus(btn) {
+            console.log('Toggle status clicked');
+            const userId = btn.dataset.userId;
+            const currentStatus = btn.dataset.status;
+            console.log('UserId:', userId, 'CurrentStatus:', currentStatus);
+
+            const statusCycle = ['空闲', '忙碌', '休息'];
+            let currentIndex = statusCycle.indexOf(currentStatus);
+
+            let newStatus;
+            if (currentIndex === -1) {
+                newStatus = '空闲';
+            } else {
+                newStatus = statusCycle[(currentIndex + 1) % statusCycle.length];
+            }
+            console.log('NewStatus:', newStatus);
+
+            try {
+                const res = await fetch('/api/admin/staff/status', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId, status: newStatus })
+                });
+                console.log('Response status:', res.status);
+                if (res.ok) {
+                    console.log('Update successful, reloading staff...');
+                    loadStaff();
+                } else {
+                    const errText = await res.text();
+                    console.error('Update failed:', errText);
+                    alert('状态更新失败: ' + errText);
+                }
+            } catch (e) {
+                console.error('Network error:', e);
+                alert('网络错误: ' + e.message);
+            }
+        }
+
+        function openStaffModal() {
+            document.getElementById('sUserId').value = '';
+            document.getElementById('div_sPassword').style.display = 'block';
+            document.getElementById('staffModalTitle').innerText = '录入服务员档案';
+            document.getElementById('staffModal').classList.remove('hidden');
+        }
+        function closeStaffModal() { document.getElementById('staffModal').classList.add('hidden'); }
+
+        function openStaffEditModal(userId, username, skills, certs, password) {
+            document.getElementById('sUserId').value = userId;
+            document.getElementById('sUsername').value = username;
+            document.getElementById('sSkills').value = skills || '';
+            document.getElementById('sCerts').value = certs || '';
+            document.getElementById('sPassword').value = password || '';
+            document.getElementById('div_sPassword').style.display = 'block';
+            document.getElementById('sPassword').required = false;
+            document.getElementById('staffModalTitle').innerText = '编辑服务员档案';
+            document.getElementById('staffModal').classList.remove('hidden');
+        }
+
+        async function deleteStaff(userId) {
+            if (!confirm('确定要删除该服务员吗？此操作将删除其账号及所有档案信息。')) return;
+            try {
+                const res = await fetch('/api/admin/staff/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId })
+                });
+                if (res.ok) {
+                    alert('删除成功！');
+                    loadStaff();
+                } else {
+                    alert('删除失败');
+                }
+            } catch (e) { alert('网络错误'); }
+        }
+
+        document.getElementById('staffForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const userId = document.getElementById('sUserId').value;
+            const isEdit = !!userId;
+            const data = {
+                username: document.getElementById('sUsername').value,
+                skills: document.getElementById('sSkills').value,
+                certs: document.getElementById('sCerts').value
+            };
+
+            if (!isEdit) {
+                data.password = document.getElementById('sPassword').value;
+            } else {
+                data.user_id = userId;
+                const password = document.getElementById('sPassword').value;
+                if (password) {
+                    data.password = password;
+                }
+            }
+
+            const endpoint = isEdit ? '/api/admin/staff/update' : '/api/admin/create_staff';
+            try {
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (res.ok) {
+                    alert(isEdit ? '档案更新成功！' : '服务员档案创建成功！');
+                    closeStaffModal();
+                    loadStaff();
+                } else {
+                    alert('保存失败');
+                }
+            } catch (e) { alert('网络错误'); }
+        };
+
+        init();
+    </script>
+
+    <!-- 导出状态提示 -->
+    <div id="statusToast" class="hidden fixed bottom-8 left-1/2 -translate-x-1/2 px-6 py-3 bg-slate-800 text-white rounded-full shadow-2xl text-sm font-medium animate-bounce">
+        <i class="fas fa-check-circle mr-2 text-green-400"></i> 导出成功，文件已下载
+    </div>
+</body>
+</html>

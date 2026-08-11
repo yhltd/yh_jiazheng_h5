@@ -1,0 +1,4 @@
+[2026-08-05 14:26:55] [INFO] Requesting refund for Txn TXND446EBA4C940 Amount 5000.0
+[2026-08-05 19:41:56] [ERROR] Import Error: Incorrect number of bindings supplied. The current statement uses 6, and there are 10 supplied.
+[2026-08-05 19:44:04] [ERROR] Import Error: Incorrect number of bindings supplied. The current statement uses 7, and there are 9 supplied.
+[2026-08-05 19:44:17] [ERROR] Import Error: Incorrect number of bindings supplied. The current statement uses 7, and there are 9 supplied.

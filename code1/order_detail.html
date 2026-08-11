@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的订单 - 小海洋</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .step-node {
+            @apply relative flex flex-col items-center transition-all duration-300;
+        }
+        .step-node.active .w-8 {
+            @apply bg-indigo-600 text-white shadow-md;
+        }
+        .step-node.completed .w-8 {
+            @apply bg-indigo-600 text-white shadow-md;
+        }
+        .step-node.active span, .step-node.completed span {
+            @apply text-indigo-600 font-bold;
+        }
+    </style></head>
+<body class="bg-slate-50 min-h-screen pb-24">
+    <nav class="bg-indigo-600 text-white shadow-lg p-4 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold flex items-center">
+                <i class="fas fa-calendar-check mr-2"></i> 我的订单
+            </h1>
+            <div class="flex items-center gap-4">
+                <div id="userGreeting" class="text-sm font-medium text-indigo-100 mr-2">加载中...</div>
+                <a href="customer_home.html" class="text-indigo-200 hover:text-white"><i class="fas fa-home text-xl"></i></a>
+                <a href="/api/logout" class="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-xs transition-colors flex items-center gap-1">
+                    <i class="fas fa-sign-out-alt"></i> 退出
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-md mx-auto p-4">
+        <!-- 历史订单查询 (服务员端专享) -->
+        <div id="staffQuerySection" class="hidden bg-white p-4 rounded-2xl shadow-sm border border-slate-200 mb-6">
+            <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center">
+                <i class="fas fa-search mr-2 text-indigo-600"></i>历史订单查询
+            </h3>
+            <div class="flex flex-col gap-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="date" id="queryStartDate" class="text-xs p-2 border rounded-lg outline-none focus:ring-2 focus:ring-indigo-500">
+                    <input type="date" id="queryEndDate" class="text-xs p-2 border rounded-lg outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <button onclick="queryOrders()" class="w-full py-2 bg-slate-100 text-slate-700 rounded-lg text-xs font-bold hover:bg-slate-200 transition-colors">
+                    查询并汇总
+                </button>
+            </div>
+            <div id="queryResult" class="hidden mt-4 border-t pt-3">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-xs text-slate-500">期间汇总金额:</span>
+                    <span class="text-lg font-bold text-indigo-600" id="queryTotalAmount">￥0.00</span>
+                </div>
+                <div id="queryOrderList" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    <!-- 查询结果列表 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 订单进度时间轴 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
+
+            <h2 class="text-sm font-bold text-slate-700 mb-6 flex items-center">
+                <i class="fas fa-route mr-2 text-indigo-500"></i> 订单进度
+            </h2>
+            <div class="relative flex justify-between items-center">
+                <!-- 连接线 -->
+                <div class="absolute top-1/2 left-0 w-full h-1 bg-slate-100 -translate-y-1/2 z-0"></div>
+                <div id="progressLine" class="absolute top-1/2 left-0 h-1 bg-indigo-600 -translate-y-1/2 z-0 transition-all duration-500" style="width: 0%"></div>
+
+                <!-- 步骤节点 -->
+                <div class="step-node active" data-step="pending-pay">
+                    <div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center z-10 relative ring-4 ring-white">
+                        <i class="fas fa-credit-card text-xs"></i>
+                    </div>
+                    <span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[10px] font-medium text-slate-600 whitespace-nowrap">待支付</span>
+                </div>
+                <div class="step-node" data-step="waiting-staff">
+                    <div class="w-8 h-8 rounded-full bg-slate-200 text-slate-400 flex items-center justify-center z-10 relative ring-4 ring-white">
+                        <i class="fas fa-user-clock text-xs"></i>
+                    </div>
+                    <span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[10px] font-medium text-slate-600 whitespace-nowrap">待接单</span>
+                </div>
+                <div class="step-node" data-step="serving">
+                    <div class="w-8 h-8 rounded-full bg-slate-200 text-slate-400 flex items-center justify-center z-10 relative ring-4 ring-white">
+                        <i class="fas fa-tools text-xs"></i>
+                    </div>
+                    <span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[10px] font-medium text-slate-600 whitespace-nowrap">服务中</span>
+                </div>
+                <div class="step-node" data-step="completed">
+                    <div class="w-8 h-8 rounded-full bg-slate-200 text-slate-400 flex items-center justify-center z-10 relative ring-4 ring-white">
+                        <i class="fas fa-check-circle text-xs"></i>
+                    </div>
+                    <span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[10px] font-medium text-slate-600 whitespace-nowrap">已完成</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex gap-2 mb-6 mt-4 overflow-x-auto pb-2">
+            <button onclick="filterOrders('all')" class="filter-btn active bg-indigo-600 text-white px-4 py-1 rounded-full text-sm whitespace-nowrap">全部</button>
+            <button onclick="filterOrders('待接单')" class="filter-btn bg-white text-slate-600 border border-slate-200 px-4 py-1 rounded-full text-sm whitespace-nowrap">待接单</button>
+            <button onclick="filterOrders('服务中')" class="filter-btn bg-white text-slate-600 border border-slate-200 px-4 py-1 rounded-full text-sm whitespace-nowrap">服务中</button>
+            <button onclick="filterOrders('已完成')" class="filter-btn bg-white text-slate-600 border border-slate-200 px-4 py-1 rounded-full text-sm whitespace-nowrap">已完成</button>
+        </div>
+
+        <div id="orderList" class="space-y-4">
+            <!-- 订单卡片由 JS 生成 -->
+        </div>
+    </div>
+
+    <!-- 评价弹窗 -->
+    <div id="reviewModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <h2 class="text-xl font-bold mb-4 text-slate-800">评价服务</h2>
+            <form id="reviewForm" class="space-y-4">
+                <input type="hidden" id="revOrderId">
+                <input type="hidden" id="revStaffId">
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-2">服务评分</label>
+                    <div class="flex justify-center gap-2 text-3xl text-slate-300" id="starRating">
+                        <i class="fas fa-star cursor-pointer hover:text-yellow-400" data-value="1"></i>
+                        <i class="fas fa-star cursor-pointer hover:text-yellow-400" data-value="2"></i>
+                        <i class="fas fa-star cursor-pointer hover:text-yellow-400" data-value="3"></i>
+                        <i class="fas fa-star cursor-pointer hover:text-yellow-400" data-value="4"></i>
+                        <i class="fas fa-star cursor-pointer hover:text-yellow-400" data-value="5"></i>
+                    </div>
+                    <input type="hidden" id="revScore" value="5">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">评价内容</label>
+                    <textarea id="revComment" rows="3" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="请分享您的服务体验..."></textarea>
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button type="button" onclick="closeReviewModal()" class="flex-1 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium">取消</button>
+                    <button type="submit" class="flex-1 py-2 rounded-lg bg-indigo-600 text-white font-bold shadow-md hover:bg-indigo-700">提交评价</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 退款申请弹窗 -->
+    <div id="refundModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <h2 class="text-xl font-bold mb-4 text-slate-800">申请退款</h2>
+            <form id="refundForm" class="space-y-4">
+                <input type="hidden" id="refOrderId">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-1">退款金额</label>
+                        <input type="number" id="refAmount" step="0.01" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="0.00" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-1">订单总额</label>
+                        <input type="text" id="refTotal" disabled class="w-full px-4 py-2 bg-slate-50 border rounded-lg text-slate-500 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">退款原因</label>
+                    <textarea id="refReason" rows="3" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="请详细说明申请退款的原因..." required></textarea>
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button type="button" onclick="closeRefundModal()" class="flex-1 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium">取消</button>
+                    <button type="submit" class="flex-1 py-2 rounded-lg bg-red-600 text-white font-bold shadow-md hover:bg-red-700">提交申请</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around py-3 text-slate-400">
+        <div id="footerNav" class="flex w-full justify-around">
+            <!-- 导航项由 JS 根据角色动态生成 -->
+        </div>
+    </footer>
+
+    <!-- 图片预览模态框 -->
+    <div id="imagePreviewModal" class="hidden fixed inset-0 bg-black bg-opacity-90 z-[100] flex items-center justify-center p-4" onclick="closeImagePreview()">
+        <div class="relative max-w-4xl w-full flex justify-center">
+            <img id="previewImage" src="" class="max-w-full max-h-[90vh] rounded-lg shadow-2xl object-contain">
+            <button class="absolute top-0 right-0 m-4 text-white text-3xl">&times;</button>
+        </div>
+    </div>
+
+    <script>
+        async function handleProtectedLink(url) {
+            if (await checkLogin()) {
+                window.location.href = url;
+            }
+        }
+
+        async function checkLogin() {
+            try {
+                const res = await fetch('/api/profile');
+                if (res.status === 401) {
+                    alert('请先登录后再进行此操作');
+                    window.location.href = 'login.html';
+                    return false;
+                }
+                return true;
+            } catch (e) {
+                console.error('Login checkLogin error:', e);
+                return false;
+            }
+        }
+
+        function showChatSelection() {
+            window.location.href = 'customer_home.html#chat';
+        }
+
+        let myOrders = [];
+
+
+        async function init() {
+            try {
+                // 获取用户信息
+                const userRes = await fetch('/api/profile');
+                const userResponse = await userRes.json();
+                const userData = userResponse.user || userResponse;
+                window.userData = userData; // 将用户信息保存到全局变量以便在 renderOrders中使用
+                document.getElementById('userGreeting').innerText = `你好, ${userData.username}`;
+
+                renderFooterNav(userData.role);
+
+                // 如果是服务员，显示历史订单查询区域并设置默认日期
+                if (userData.role === 'staff') {
+                    document.getElementById('staffQuerySection').classList.remove('hidden');
+                    setDefaultDates();
+                }
+
+                const res = await fetch('/api/my_orders');
+                myOrders = await res.json();
+
+                // 假设当前页面是通过 URL 参数 ?id=X 访问，或默认显示第一单
+                const urlParams = new URLSearchParams(window.location.search);
+                const orderId = urlParams.get('id');
+
+                if (orderId) {
+                    const order = myOrders.find(o => o.id == orderId);
+                    if (order) {
+                        updateOrderProgress(order.status);
+                    }
+                }
+
+                // 如果没有 orderId，但有订单列表，我们可以根据第一个订单来初始化进度条，或者将其设为默认
+                if (!orderId && myOrders.length > 0) {
+                    updateOrderProgress(myOrders[0].status);
+                }
+
+                renderOrders('all');
+            } catch (e) {
+                console.error('Load orders error:', e);
+                document.getElementById('orderList').innerHTML = '<div class="text-center py-10 text-slate-400">无法加载订单，请刷新重试</div>';
+            }
+        }
+
+        function updateOrderProgress(status) {
+            const nodes = document.querySelectorAll('.step-node');
+            const line = document.getElementById('progressLine');
+            let activeIndex = 0;
+
+            // 映射状态到索引
+            const statusMap = {
+                '待支付': 0,
+                '0': 1,
+                '待接单': 1,
+                '1': 2,
+                '服务中': 2,
+                '2': 3,
+                '已完成': 3
+            };
+
+            activeIndex = statusMap[status] !== undefined ? statusMap[status] : 0;
+
+            // 更新节点颜色
+            nodes.forEach((node, index) => {
+                if (index <= activeIndex) {
+                    node.classList.add('active');
+                    node.classList.add('completed');
+                    const icon = node.querySelector('.w-8');
+                    if (icon) {
+                        icon.classList.remove('bg-slate-200', 'text-slate-400');
+                        icon.classList.add('bg-indigo-600', 'text-white');
+                    }
+                } else {
+                    node.classList.remove('active', 'completed');
+                    const icon = node.querySelector('.w-8');
+                    if (icon) {
+                        icon.classList.remove('bg-indigo-600', 'text-white');
+                        icon.classList.add('bg-slate-200', 'text-slate-400');
+                    }
+                }
+            });
+
+            // 更新进度条长度
+            const progressPercent = (activeIndex / (nodes.length - 1)) * 100;
+            line.style.width = `${progressPercent}%`;
+        }
+
+        function goToPayment(orderId, amount, txnId) {
+            if (!txnId) {
+                alert('订单支付信息异常，请联系客服');
+                return;
+            }
+            window.location.href = `payment.html?order_id=${orderId}&txn_id=${txnId}&amount=${amount}`;
+        }
+
+        function renderOrders(filter) {
+            const container = document.getElementById('orderList');
+            const filtered = filter === 'all' ? myOrders : myOrders.filter(o => o.status === filter);
+
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="text-center py-10 text-slate-400">暂无相关订单</div>';
+                return;
+            }
+
+            container.innerHTML = filtered.map(o => `
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                    <div class="flex justify-between items-start mb-3">
+                        <div>
+                            <span class="text-xs font-bold px-2 py-1 rounded ${getStatusClass(o.status)}">${getStatusText(o.status)}</span>
+                            <h4 class="font-bold text-slate-800 mt-2">${o.service_name}</h4>
+                            <p class="text-[10px] text-slate-400 font-mono">单号: #${o.id}</p>
+                        </div>
+                        <span class="text-indigo-600 font-bold">￥${o.total_price}</span>
+                    </div>
+                    <div class="text-xs text-slate-500 space-y-1 mb-4">
+                        <p><i class="far fa-clock mr-1"></i>预约时间: ${o.appointment_time}</p>
+                        <p><i class="fas fa-credit-card mr-1"></i>支付明细: ${o.payment_time ? `${o.payment_method === 'alipay' ? '支付宝' : (o.payment_method === 'wechat' ? '微信' : '在线支付')} | ${o.payment_time}` : (['待接单', '0', '1', '服务中', '2', '已完成'].includes(o.status) ? '已支付' : '待支付')}</p>
+                        <p><i class="fas fa-user-check mr-1"></i>${o.staff_name ? `服务员: ${o.staff_name}` : (o.customer_name ? `<a href="staff_tasks.html#chat?id=${o.customer_id}&name=${encodeURIComponent(o.customer_name)}" class="text-indigo-600 hover:underline font-medium">客户: ${o.customer_name} <i class="fas fa-comment-dots ml-1 text-[10px]"></i></a>` : '匹配中...')}</p>
+                        ${o.photo_before || o.photo_after ? `
+                        <div class="pt-2">
+                            <span class="font-medium text-slate-600 block mb-2"><i class="fas fa-image mr-1"></i>服务照片:</span>
+                            <div class="flex gap-2 overflow-x-auto">
+                                ${o.photo_before ? `<img src="/uploads/${o.photo_before}" onclick="previewImage(this.src)" class="w-16 h-16 rounded-lg border overflow-hidden shrink-0 object-cover hover:opacity-80 transition-opacity cursor-pointer" onerror="this.onerror=null; this.src='/app/uploads/${o.photo_before}'; this.onerror=function(){this.src='/static/img/placeholder.jpg'}">` : ''}
+                                ${o.photo_after ? `<img src="/uploads/${o.photo_after}" onclick="previewImage(this.src)" class="w-16 h-16 rounded-lg border overflow-hidden shrink-0 object-cover hover:opacity-80 transition-opacity cursor-pointer" onerror="this.onerror=null; this.src='/app/uploads/${o.photo_after}'; this.onerror=function(){this.src='/static/img/placeholder.jpg'}">` : ''}
+                            </div>
+                        </div>` : ''}
+                    </div>
+                    ${['待支付', '待接单', '服务中', '已完成', '0', '1', '2'].includes(o.status) ? `
+                        <div class="flex gap-2">
+                            ${o.status === '待支付' ? `
+                                <button onclick="goToPayment(${o.id}, ${o.total_price}, '${o.transaction_id}')" class="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-md hover:bg-indigo-700 transition-all active:scale-95">
+                                    立即支付
+                                </button>
+                            ` : ''}
+                            ${(['待接单', '服务中', '已完成', '0', '1', '2'].includes(o.status) && userData.role === 'customer') ? `
+                                <button onclick="openRefundModal(${o.id}, ${o.total_price})" ${o.is_refund_pending ? 'disabled' : ''} class="flex-1 py-3 border ${o.is_refund_pending ? 'border-slate-200 text-slate-400 bg-slate-50 cursor-not-allowed' : 'border-red-200 text-red-500 rounded-xl font-bold hover:bg-red-50 transition-all active:scale-95'} rounded-xl font-bold">
+                                    ${o.is_refund_pending ? '退款申请中' : '申请退款'}
+                                </button>
+                            ` : ''}
+                            ${!['服务中', '1', '2', '已完成'].includes(o.status) ? `
+                                <button onclick="deleteOrder(${o.id})" class="px-3 py-3 bg-slate-100 text-slate-400 rounded-xl hover:bg-red-50 hover:text-red-500 transition-colors flex items-center gap-1">
+                                    <i class="fas fa-trash-alt"></i>
+                                    <span class="text-xs font-bold">删除</span>
+                                </button>
+                            ` : ''}
+                        </div>
+                    ` : ''}
+                    ${o.status === '已完成' && userData.role === 'customer' ? `
+                        <button onclick="openReviewModal(${o.id}, ${o.staff_id})" class="w-full py-2 bg-slate-100 text-slate-600 rounded-lg text-sm font-medium hover:bg-indigo-50 hover:text-indigo-600 transition-colors">
+                            评价服务
+                        </button>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
+        function renderFooterNav(role) {
+            const navContainer = document.getElementById('footerNav');
+            if (!navContainer) return;
+
+            let navItems = [];
+            if (role === 'staff') {
+                navItems = [
+                    { href: 'staff_tasks.html', icon: 'fa-list-ul', label: '任务厅', color: 'emerald' },
+                    { href: 'order_execute.html', icon: 'fa-tools', label: '服务中', color: 'emerald' },
+                    { href: 'order_detail.html', icon: 'fa-calendar-check', label: '订单', color: 'emerald', active: true },
+                    { href: 'profile.html', icon: 'fa-user', label: '我的', color: 'emerald' },
+                ];
+            } else if (role === 'admin') {
+                navItems = [
+                    { href: 'admin.html', icon: 'fa-user-shield', label: '管理后台', color: 'blue' },
+                    { href: 'summary.html', icon: 'fa-chart-pie', label: '汇总', color: 'blue' },
+                    { href: 'order_detail.html', icon: 'fa-calendar-check', label: '订单', color: 'blue', active: true },
+                    { href: 'profile.html', icon: 'fa-user', label: '我的', color: 'blue' },
+                ];
+            } else {
+                navItems = [
+                    { href: 'customer_home.html', icon: 'fa-home', label: '首页', color: 'indigo' },
+                    { href: 'customer_summary.html', icon: 'fa-chart-pie', label: '汇总', color: 'indigo' },
+                    { href: 'order_detail.html', icon: 'fa-calendar-check', label: '订单', color: 'indigo', active: true },
+                    { href: 'profile.html', icon: 'fa-user', label: '我的', color: 'indigo' },
+                ];
+            }
+
+            navContainer.innerHTML = navItems.map(item => `
+                <a href="${item.href}" class="flex flex-col items-center ${item.active ? `text-${item.color}-600 font-bold` : `text-slate-400 hover:text-${item.color}-600 transition-colors`}">
+                    <i class="fas ${item.icon} text-xl mb-1"></i><span class="text-xs">${item.label}</span>
+                </a>
+            `).join('');
+        }
+
+        async function deleteOrder(orderId) {
+            if (!confirm('确定要删除此订单吗？此操作不可撤销。')) return;
+            try {
+                const res = await fetch('/api/orders/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ order_id: orderId })
+                });
+                const result = await res.json();
+                if (res.ok) {
+                    alert(result.message);
+                    init();
+                } else {
+                    alert(result.message || '删除失败');
+                }
+            } catch (e) { alert('网络错误'); }
+        }
+
+        function getStatusClass(status) {
+            if (status === '待支付') return 'bg-red-100 text-red-600';
+            if (status === '待接单') return 'bg-amber-100 text-amber-600';
+            if (status === '服务中') return 'bg-blue-100 text-blue-600';
+            if (status === '已完成') return 'bg-green-100 text-green-600';
+            return 'bg-slate-100 text-slate-600';
+        }
+
+        function getStatusText(status) {
+            const map = {
+                '0': '待接单',
+                '1': '服务中',
+                '2': '已完成',
+                '待支付': '待支付',
+                '待接单': '待接单',
+                '服务中': '服务中',
+                '已完成': '已完成'
+            };
+            return map[status] || status;
+        }
+
+        function filterOrders(filter) {
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active', 'bg-indigo-600', 'text-white');
+                btn.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
+                if (btn.innerText === filter || (filter === 'all' && btn.innerText === '全部')) {
+                    btn.classList.add('active', 'bg-indigo-600', 'text-white');
+                    btn.classList.remove('bg-white', 'text-slate-600', 'border-slate-200');
+                }
+            });
+            renderOrders(filter);
+        }
+
+        function previewImage(src) {
+            const modal = document.getElementById('imagePreviewModal');
+            const img = document.getElementById('previewImage');
+            img.src = src;
+            modal.classList.remove('hidden');
+        }
+
+        function setDefaultDates() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+
+            // 当月1号
+            const firstDay = `${year}-${month}-01`;
+
+            // 当月最后一天
+            const lastDayDate = new Date(year, now.getMonth() + 1, 0);
+            const lastDay = lastDayDate.toISOString().split('T')[0];
+
+            document.getElementById('queryStartDate').value = firstDay;
+            document.getElementById('queryEndDate').value = lastDay;
+        }
+
+        function closeImagePreview() {
+            document.getElementById('imagePreviewModal').classList.add('hidden');
+        }
+
+        function openRefundModal(orderId, totalAmount) {
+            document.getElementById('refOrderId').value = orderId;
+            document.getElementById('refTotal').value = `￥${totalAmount}`;
+            document.getElementById('refAmount').value = totalAmount;
+            document.getElementById('refundModal').classList.remove('hidden');
+        }
+
+        function closeRefundModal() {
+            document.getElementById('refundModal').classList.add('hidden');
+        }
+
+        document.getElementById('refundForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const data = {
+                order_id: document.getElementById('refOrderId').value,
+                amount: document.getElementById('refAmount').value,
+                reason: document.getElementById('refReason').value
+            };
+            try {
+                const res = await fetch('/api/customer/orders/refund_request', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                if (res.ok) {
+                    alert(result.message);
+                    closeRefundModal();
+                    init();
+                } else {
+                    alert(result.message || '申请失败');
+                }
+            } catch (e) { alert('网络错误'); }
+        };
+
+        async function queryOrders() {
+            const startDate = document.getElementById('queryStartDate').value;
+            const endDate = document.getElementById('queryEndDate').value;
+            const resultDiv = document.getElementById('queryResult');
+            const listContainer = document.getElementById('queryOrderList');
+            const totalAmountSpan = document.getElementById('queryTotalAmount');
+
+            if (!startDate || !endDate) {
+                alert('请选择开始和结束日期');
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/staff/orders/query?start_date=${startDate}&end_date=${endDate}`);
+                const data = await res.json();
+
+                if (data.status === 'success') {
+                    resultDiv.classList.remove('hidden');
+                    totalAmountSpan.innerText = `￥${data.total_amount.toFixed(2)}`;
+
+                    if (data.orders.length === 0) {
+                        listContainer.innerHTML = '<div class="text-center py-4 text-slate-400 text-xs">该时段无完成订单</div>';
+                    } else {
+                        listContainer.innerHTML = data.orders.map(o => `
+                            <div class="flex justify-between items-center p-2 bg-slate-50 rounded-lg border border-slate-100 cursor-pointer hover:bg-indigo-50 transition-colors" onclick="window.location.href='order_detail.html?id=${o.id}'">
+                                <div class="flex flex-col">
+                                    <span class="text-xs font-bold text-slate-700">${o.service_name}</span>
+                                    <span class="text-[10px] text-slate-400">${o.completed_at}</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <div class="flex flex-col items-end">
+                                        <span class="text-xs font-mono text-slate-600">￥${parseFloat(o.total_price).toFixed(2)}</span>
+                                        <span class="text-[10px] font-bold text-indigo-600">收益: ￥${parseFloat(o.actual_income || 0).toFixed(2)}</span>
+                                    </div>
+                                    <i class="fas fa-chevron-right text-[10px] text-slate-300"></i>
+                                </div>
+                            </div>
+                        `).join('');
+                    }
+                } else {
+                    alert(data.message || '查询失败');
+                }
+            } catch (e) {
+                console.error('Query error:', e);
+                alert('查询出错，请稍后重试');
+            }
+        }
+
+        // 评分逻辑
+
+
+        document.querySelectorAll('#starRating i').forEach(star => {
+            star.onclick = function() {
+                const val = this.dataset.value;
+                document.getElementById('revScore').value = val;
+                document.querySelectorAll('#starRating i').forEach(s => {
+                    s.classList.toggle('text-yellow-400', s.dataset.value <= val);
+                    s.classList.toggle('text-slate-300', s.dataset.value > val);
+                });
+            }
+        });
+
+        function openReviewModal(orderId, staffId) {
+            document.getElementById('revOrderId').value = orderId;
+            document.getElementById('revStaffId').value = staffId;
+            document.getElementById('reviewModal').classList.remove('hidden');
+        }
+
+        function closeReviewModal() {
+            document.getElementById('reviewModal').classList.add('hidden');
+        }
+
+        document.getElementById('reviewForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const data = {
+                order_id: document.getElementById('revOrderId').value,
+                staff_id: document.getElementById('revStaffId').value,
+                score: document.getElementById('revScore').value,
+                comment: document.getElementById('revComment').value
+            };
+            try {
+                const res = await fetch('/api/orders/review', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (res.ok) {
+                    alert('评价提交成功！');
+                    closeReviewModal();
+                    init();
+                }
+            } catch (e) { alert('提交失败'); }
+        };
+
+        init();
+    </script>
+</body>
+</html>

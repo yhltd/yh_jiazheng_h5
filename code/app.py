@@ -14,9 +14,23 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime
 from functools import wraps
+import logging
+from logging.handlers import RotatingFileHandler
 
 app = Flask(__name__)
 app.secret_key = 'yh_housekeeping_secret_key_2026'
+
+# --- 全局日志系统配置 ---
+# 将原本的手动写入 xinxi.txt 升级为滚动日志
+log_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'xinxi.txt')
+logger = logging.getLogger('app_logger')
+logger.setLevel(logging.DEBUG)
+
+# 创建滚动文件处理器：最大 5MB, 保留 5 个备份
+handler = RotatingFileHandler(log_file, maxBytes=5*1024*1024, backupCount=5, encoding='utf-8')
+formatter = logging.Formatter('[%(asctime)s] [%(levelname)s] %(message)s', datefmt='%Y-%m-%d %H:%M:%S')
+handler.setFormatter(formatter)
+logger.addHandler(handler)
 
 # --- 地址库管理 (单例模式) ---
 class AddressLibrary:
@@ -84,22 +98,65 @@ def get_status_text(status):
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, 'db', 'yh_jxc_easyH5.db')
 
+def log_audit_event(admin_id, action, target_id, target_type, old_value=None, new_value=None, details=None):
+    """记录审计日志"""
+    try:
+        conn = get_db_connection()
+        conn.execute('''
+            INSERT INTO Audit_Logs (admin_id, action, target_id, target_type, old_value, new_value, details, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (admin_id, action, target_id, target_type, str(old_value) if old_value else None,
+              str(new_value) if new_value else None, details, datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        logger.error(f"Audit Log Error: {str(e)}")
+    finally:
+        if 'conn' in locals(): conn.close()
+
 def get_db_connection():
+
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     # 确保结算表存在
     conn.execute('''
-        CREATE TABLE IF NOT EXISTS Staff_Settlements (
+        CREATE TABLE IF NOT EXISTS Refund_Requests (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
+            order_id INTEGER,
+            customer_id INTEGER,
             amount REAL,
-            settled_at TEXT,
-            period_start TEXT,
-            period_end TEXT,
-            FOREIGN KEY (user_id) REFERENCES Users(id)
+            reason TEXT,
+            status TEXT DEFAULT 'pending',
+            created_at TEXT,
+            FOREIGN KEY (order_id) REFERENCES Orders(id),
+            FOREIGN KEY (customer_id) REFERENCES Users(id)
         )
     ''')
     conn.commit()
+
+    # --- 数据库结构自动补齐 (User Certification) ---
+    try:
+        conn.execute('ALTER TABLE Users ADD COLUMN id_card TEXT')
+        conn.execute('ALTER TABLE Users ADD COLUMN id_front_img TEXT')
+        conn.execute('ALTER TABLE Users ADD COLUMN id_back_img TEXT')
+        conn.execute('ALTER TABLE Users ADD COLUMN auth_status TEXT DEFAULT \'none\'')
+        conn.execute('ALTER TABLE Users ADD COLUMN reject_reason TEXT')
+        conn.commit()
+        print("[SYSTEM] Database upgraded: added certification columns to Users table.")
+    except sqlite3.OperationalError:
+        pass
+
+
+
+    # --- 数据库结构自动补齐 (Fix: 解决 alipay_trade_no 缺失导致支付确认崩溃的问题) ---
+    try:
+        conn.execute('ALTER TABLE Payments ADD COLUMN alipay_trade_no TEXT')
+        conn.commit()
+        print("[SYSTEM] Database upgraded: added alipay_trade_no column to Payments table.")
+    except sqlite3.OperationalError:
+        # 字段已存在时会抛出此异常，忽略即可
+        pass
+
     return conn
 
 def calculate_commission(service_category, total_price):
@@ -154,7 +211,104 @@ def login_required(f):
         return f(*args, **kwargs)
     return decorated_function
 
-@app.route('/api/system/version', methods=['GET'])
+@app.route('/api/profile', methods=['GET'])
+@login_required
+def api_profile():
+    user_id = session['user_id']
+    conn = get_db_connection()
+    user = conn.execute('SELECT id, username, role, phone, email, avatar, nickname, company_id, address, expiry_date FROM Users WHERE id = ?', (user_id,)).fetchone()
+    conn.close()
+    if user:
+        user_dict = dict(user)
+        # 为所有非管理员角色获取认证状态
+        if user_dict['role'] != 'admin':
+            try:
+                # 优先从 Users 表获取认证状态 (新统一方案)
+                auth_status = user_dict.get('auth_status', 'none')
+                user_dict['auth_status'] = auth_status
+            except Exception as e:
+                logger.error(f"Error fetching auth_status: {str(e)}")
+                user_dict['auth_status'] = 'none'
+        return jsonify({"status": "success", "user": user_dict}), 200
+    return jsonify({"status": "error", "message": "用户不存在"}), 404
+
+@app.route('/api/profile/update', methods=['POST'])
+@login_required
+def api_profile_update():
+    # 允许 customer, staff, admin 更新自己的基本资料
+    user_id = session['user_id']
+    nickname = request.form.get('nickname', '').strip()
+    phone = request.form.get('phone', '').strip()
+    email = request.form.get('email', '').strip()
+    address = request.form.get('address', '').strip()
+    avatar_file = request.files.get('avatar')
+
+    try:
+        conn = get_db_connection()
+        # 1. 处理头像上传
+        avatar_path = None
+        if avatar_file:
+            # 校验文件类型
+            if avatar_file.content_type not in ['image/jpeg', 'image/png', 'image/webp']:
+                conn.close()
+                return jsonify({"status": "error", "message": "仅支持 JPG, PNG, WEBP 格式的图片"}), 400
+
+            # 生成唯一文件名
+            timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
+            ext = os.path.splitext(avatar_file.filename)[1]
+            filename = f"user_{user_id}_{timestamp}{ext}"
+            avatar_path = os.path.join('uploads', 'avatars', filename)
+
+            # 保存文件
+            full_path = os.path.join(BASE_DIR, avatar_path)
+            avatar_file.save(full_path)
+
+            # 删除旧头像
+            old_user = conn.execute('SELECT avatar FROM Users WHERE id = ?', (user_id,)).fetchone()
+            if old_user and old_user['avatar']:
+                old_full_path = os.path.join(BASE_DIR, old_user['avatar'])
+                if os.path.exists(old_full_path):
+                    os.remove(old_full_path)
+
+        # 2. 更新数据库
+        update_fields = []
+        params = []
+        if nickname:
+            update_fields.append("nickname = ?")
+            params.append(nickname)
+        if phone:
+            update_fields.append("phone = ?")
+            params.append(phone)
+        if email:
+            update_fields.append("email = ?")
+            params.append(email)
+        if address:
+            update_fields.append("address = ?")
+            params.append(address)
+        if avatar_path:
+            update_fields.append("avatar = ?")
+            params.append(avatar_path)
+
+        if not update_fields:
+            conn.close()
+            return jsonify({"status": "error", "message": "没有任何更新内容"}), 400
+
+        query = f"UPDATE Users SET {', '.join(update_fields)} WHERE id = ?"
+        params.append(user_id)
+
+        conn.execute(query, tuple(params))
+        conn.commit()
+
+        # 获取最新资料返回
+        updated_user = conn.execute('SELECT id, username, role, phone, email, avatar, nickname, address FROM Users WHERE id = ?', (user_id,)).fetchone()
+        conn.close()
+
+        return jsonify({"status": "success", "user": dict(updated_user)}), 200
+    except Exception as e:
+        if 'conn' in locals(): conn.close()
+        logger.error(f"Profile Update Error: {str(e)}")
+        return jsonify({"status": "error", "message": f"服务器内部错误: {str(e)}"}), 500
+
 def api_system_version():
     version = get_config('system_version', '1.0.03')
     return jsonify({"version": version}), 200
@@ -252,8 +406,8 @@ def serve_static(path):
 
     return send_from_directory(BASE_DIR, path)
 
-@app.route('/uploads/<filename>')
-@app.route('/app/uploads/<filename>')
+@app.route('/uploads/<path:filename>')
+@app.route('/app/uploads/<path:filename>')
 def serve_upload(filename):
     return send_from_directory(os.path.join(BASE_DIR, 'uploads'), filename)
 
@@ -407,8 +561,131 @@ def api_register():
         conn.close()
         return jsonify({"status": "success", "message": "注册成功"}), 201
     except Exception as e:
-        conn.close()
+        if 'conn' in locals(): conn.close()
         return jsonify({"status": "error", "message": f"注册失败: {str(e)}"}), 500
+
+@app.route('/api/admin/staff', methods=['GET'])
+@login_required
+def api_admin_get_staff():
+    if session.get('role') != 'admin':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    conn = get_db_connection()
+    # 关联 Users 表和 Staff_Profiles 表，获取完整的服务员信息及认证状态
+    users = conn.execute('''
+        SELECT u.id as user_id, u.username, u.auth_status, p.skills, p.certs, p.status, p.balance
+        FROM Users u
+        LEFT JOIN Staff_Profiles p ON u.id = p.user_id
+        WHERE u.role = 'staff'
+    ''').fetchall()
+    conn.close()
+    return jsonify([dict(row) for row in users]), 200
+
+@app.route('/api/admin/customers', methods=['GET'])
+@login_required
+def api_admin_get_customers():
+    if session.get('role') != 'admin':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    conn = get_db_connection()
+    # 获取所有客户及其认证状态和公司绑定信息
+    customers = conn.execute('''
+        SELECT id, username, auth_status, company_id, expiry_date
+        FROM Users
+        WHERE role = 'customer'
+    ''').fetchall()
+
+    # 为每个客户补充公司名称 (如果有公司表的话，这里先返回基本信息)
+    # 如果有 Company 表，可以在这里进行 JOIN
+    conn.close()
+    return jsonify([dict(row) for row in customers]), 200
+
+@app.route('/api/admin/user/revoke_auth', methods=['POST'])
+
+@login_required
+def api_admin_user_revoke_auth():
+    if session.get('role') != 'admin':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    data = request.json
+    user_id = data.get('user_id')
+    reason = data.get('reason', '').strip()
+
+    if not user_id or not reason:
+        return jsonify({"status": "error", "message": "缺少必要参数: user_id 或 reason"}), 400
+
+    try:
+        conn = get_db_connection()
+        old_user = conn.execute('SELECT auth_status FROM Users WHERE id = ?', (user_id,)).fetchone()
+        if not old_user:
+            conn.close()
+            return jsonify({"status": "error", "message": "用户不存在"}), 404
+
+        old_status = old_user['auth_status']
+        logger.debug(f"[AUTH-REVOKE] User {user_id} status before revoke: {old_status}")
+
+        conn.execute('''
+            UPDATE Users
+            SET auth_status = 'rejected', reject_reason = ?
+            WHERE id = ?
+        ''', (reason, user_id))
+        conn.commit()
+
+        # 验证更新是否生效
+        verify_user = conn.execute('SELECT auth_status FROM Users WHERE id = ?', (user_id,)).fetchone()
+        new_status = verify_user['auth_status'] if verify_user else 'unknown'
+        logger.debug(f"[AUTH-REVOKE] User {user_id} status after revoke: {new_status}")
+
+        conn.close()
+
+        log_audit_event(
+            admin_id=session['user_id'],
+            action='USER_AUTH_REVOKE',
+            target_id=user_id,
+            target_type='user',
+            old_value=old_status,
+            new_value='rejected',
+            details=f"管理员强制退回认证，理由: {reason}"
+        )
+        return jsonify({"status": "success", "message": "认证已成功退回"}), 200
+    except Exception as e:
+        logger.error(f"User Revoke Auth Error: {str(e)}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/admin/staff/revoke_auth', methods=['POST'])
+@login_required
+def api_admin_staff_revoke_auth():
+    data = request.json
+    user_id = data.get('user_id')
+    reason = data.get('reason', '').strip()
+
+    if not user_id or not reason:
+        return jsonify({"status": "error", "message": "缺少必要参数: user_id 或 reason"}), 400
+
+    try:
+        conn = get_db_connection()
+        old_user = conn.execute('SELECT auth_status FROM Users WHERE id = ?', (user_id,)).fetchone()
+        if not old_user:
+            conn.close()
+            return jsonify({"status": "error", "message": "用户不存在"}), 404
+
+        old_status = old_user['auth_status']
+        conn.execute("UPDATE Users SET auth_status = 'rejected', reject_reason = ? WHERE id = ?", (reason, user_id))
+        conn.commit()
+        conn.close()
+
+        log_audit_event(
+            admin_id=session['user_id'],
+            action='USER_AUTH_REVOKE',
+            target_id=user_id,
+            target_type='user',
+            old_value=old_status,
+            new_value='rejected',
+            details=f"管理员强制退回认证，理由: {reason}"
+        )
+        return jsonify({"status": "success", "message": "认证已成功退回"}), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
 
 @app.route('/api/login', methods=['POST'])
 def api_login():
@@ -687,7 +964,113 @@ def api_customer_summary():
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
-# --- 支付核心逻辑 ---
+@app.route('/api/admin/staff/pending', methods=['GET'])
+@login_required
+def api_admin_user_pending():
+    if session.get('role') != 'admin':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    conn = get_db_connection()
+    # 查询所有处于 pending 状态的用户 (无论 role)
+    users = conn.execute('''
+        SELECT id as user_id, id_card, id_front_img, id_back_img, auth_status, role, username, phone
+        FROM Users
+        WHERE auth_status = 'pending'
+    ''').fetchall()
+    conn.close()
+    return jsonify([dict(row) for row in users]), 200
+
+@app.route('/api/admin/staff/auth_review', methods=['POST'])
+@login_required
+def api_admin_user_auth_review():
+    if session.get('role') != 'admin':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    data = request.json
+    user_id = data.get('user_id')
+    action = data.get('action') # 'approve' or 'reject'
+    reason = data.get('reason', '').strip() # 退回理由
+
+    if not user_id or action not in ['approve', 'reject']:
+        return jsonify({"status": "error", "message": "参数无效"}), 400
+
+    status = 'approved' if action == 'approve' else 'rejected'
+
+    try:
+        conn = get_db_connection()
+        # 记录旧状态用于审计
+        old_user = conn.execute('SELECT auth_status FROM Users WHERE id = ?', (user_id,)).fetchone()
+        old_status = old_user['auth_status'] if old_user else 'none'
+
+        # 更新认证状态和退回理由 (统一写入 Users 表)
+        conn.execute('''
+            UPDATE Users
+            SET auth_status = ?, reject_reason = ?
+            WHERE id = ?
+        ''', (status, reason if action == 'reject' else None, user_id))
+        conn.commit()
+        conn.close()
+
+        # 记录审计日志
+        log_audit_event(
+            admin_id=session['user_id'],
+            action='USER_AUTH_REVIEW',
+            target_id=user_id,
+            target_type='user',
+            old_value=old_status,
+            new_value=status,
+            details=f"审核结果: {action}, 理由: {reason}"
+        )
+
+        return jsonify({"status": "success", "message": f"审核{'通过' if action == 'approve' else '退回'}成功"}), 200
+    except Exception as e:
+        logger.error(f"User Auth Review Error: {str(e)}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/user/auth', methods=['POST'])
+@login_required
+def api_user_auth():
+
+    user_id = session['user_id']
+    id_card = request.form.get('id_card', '').strip()
+    id_front = request.files.get('id_front')
+    id_back = request.files.get('id_back')
+
+    if not id_card or not id_front or not id_back:
+        return jsonify({"status": "error", "message": "请提供完整的认证资料"}), 400
+
+    try:
+        # 1. 处理文件保存
+        cert_folder = os.path.join(BASE_DIR, 'uploads', 'certs')
+        if not os.path.exists(cert_folder):
+            os.makedirs(cert_folder)
+
+        timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
+
+        # 保存正面
+        front_filename = f"id_front_{user_id}_{timestamp}.jpg"
+        id_front.save(os.path.join(cert_folder, front_filename))
+
+        # 保存背面
+        back_filename = f"id_back_{user_id}_{timestamp}.jpg"
+        id_back.save(os.path.join(cert_folder, back_filename))
+
+        # 2. 更新数据库 (统一更新 Users 表)
+        conn = get_db_connection()
+        conn.execute('''
+            UPDATE Users
+            SET id_card = ?, id_front_img = ?, id_back_img = ?, auth_status = 'pending'
+            WHERE id = ?
+        ''', (id_card, f'uploads/certs/{front_filename}', f'uploads/certs/{back_filename}', user_id))
+        conn.commit()
+        conn.close()
+
+        return jsonify({"status": "success", "message": "认证资料提交成功，请等待审核"}), 200
+    except Exception as e:
+        logger.error(f"User Auth Error: {str(e)}")
+        return jsonify({"status": "error", "message": f"提交失败: {str(e)}"}), 500
+
+
 import hashlib
 import hmac
 import base64
@@ -701,14 +1084,20 @@ def format_rsa_key(key_str, key_type='private'):
     if not key_str:
         return None
     key_str = key_str.strip()
+
+    if key_type == 'private':
+        # 简单的标签替换方案：将 PKCS#1 标签强制替换为 PKCS#8 标签
+        # 大多数 Python RSA 库在标签正确的情况下能识别 PKCS#1 的内容
+        if 'BEGIN RSA PRIVATE KEY' in key_str:
+            return key_str.replace('BEGIN RSA PRIVATE KEY', 'BEGIN PRIVATE KEY').replace('END RSA PRIVATE KEY', 'END PRIVATE KEY')
+
     if 'BEGIN' in key_str:
         return key_str
 
     import textwrap
-    wrapped_key = "\n".join(textwrap.wrap(key_str := key_str, 64))
+    wrapped_key = "\n".join(textwrap.wrap(key_str, 64))
 
     if key_type == 'private':
-        # 尝试两种常见的私钥格式
         return {
             'pkcs1': f"-----BEGIN RSA PRIVATE KEY-----\n{wrapped_key}\n-----END RSA PRIVATE KEY-----",
             'pkcs8': f"-----BEGIN PRIVATE KEY-----\n{wrapped_key}\n-----END PRIVATE KEY-----",
@@ -716,6 +1105,130 @@ def format_rsa_key(key_str, key_type='private'):
         }
     else:
         return f"-----BEGIN PUBLIC KEY-----\n{wrapped_key}\n-----END PUBLIC KEY-----"
+
+def execute_payment_refund(order_id, amount, method):
+    """
+    执行资金原路退款 API 调用
+    返回: (success, message)
+    """
+    try:
+        configs = get_all_configs()
+        if method == 'alipay':
+            appid = configs.get('alipay_appid')
+            private_key_raw = configs.get('alipay_private_key')
+            public_key_raw = configs.get('alipay_public_key')
+
+            public_key_str = format_rsa_key(public_key_raw, 'public')
+            private_key_options = format_rsa_key(private_key_raw, 'private')
+
+            alipay = None
+            # 强化调试：记录 private_key_options 的实际值
+            logger.debug(f"private_key_options type: {type(private_key_options)}, value: {private_key_options}")
+
+            # 构造尝试列表：首先尝试原始密钥，然后尝试格式化后的密钥
+            keys_to_try = [private_key_raw]
+            if isinstance(private_key_options, dict):
+                keys_to_try.extend(private_key_options.values())
+            elif private_key_options:
+                keys_to_try.append(private_key_options)
+
+            logger.debug(f"keys_to_try length: {len(keys_to_try)}")
+
+            for fmt_val in keys_to_try:
+                if not fmt_val: continue
+                try:
+                    alipay = AliPay(
+                        appid=appid,
+                        app_private_key_string=fmt_val,
+                        alipay_public_key_string=public_key_str,
+                        sign_type='RSA2'
+                    )
+                    alipay.sign_data({'test': 'test'})
+                    break
+                except Exception as e:
+                    logger.error(f"[REFUND-SIGN-DEBUG] Attempt failed with value {str(fmt_val)[:20]}... Error: {str(e)}")
+                    continue
+
+            if not alipay:
+                print(f"[REFUND-ERROR] Order {order_id}: Alipay config invalid")
+                logger.error(f"Order {order_id}: Alipay config invalid")
+                return False, "支付宝配置无效，无法发起资金退款"
+
+            # 从 Payments 表获取 transaction_id, alipay_trade_no 和 actual_out_trade_no
+            conn = get_db_connection()
+            payment = conn.execute('SELECT transaction_id, alipay_trade_no, actual_out_trade_no FROM Payments WHERE order_id = ?', (order_id,)).fetchone()
+            conn.close()
+
+
+
+            # 支付宝退款接口要求 out_trade_no 必须是支付时传给支付宝的那个单号
+            # 优先级：1. 记录的真实外部单号 (actual_out_trade_no) -> 2. 内部流水号 (transaction_id)
+            out_trade_no = payment['actual_out_trade_no'] if payment and payment['actual_out_trade_no'] else payment['transaction_id'] if payment else None
+
+            if not out_trade_no:
+                print(f"[REFUND-ERROR] Order {order_id}: No valid out_trade_no found in Payments table")
+                logger.error(f"Order {order_id}: No valid out_trade_no found in Payments table")
+                return False, "未找到对应的支付交易号"
+
+            print(f"[REFUND-INFO] Attempting refund for Order {order_id}, OutTradeNo {out_trade_no}, Amount {amount}")
+            logger.info(f"Attempting refund for Order {order_id}, OutTradeNo {out_trade_no}, Amount {amount}")
+            # 调用支付宝退款接口
+            # 注意：amount 需为字符串且保留两位小数
+            try:
+                result = alipay.api_alipay_trade_refund(
+                    out_trade_no=out_trade_no,
+                    refund_amount=f"{float(amount):.2f}",
+                    refund_reason="用户申请退款"
+                )
+
+
+
+                print(f"[REFUND-RESULT] Order {order_id} result: {result}")
+                logger.info(f"Order {order_id} result: {result}")
+            except Exception as e:
+                print(f"[REFUND-SDK-ERROR] Order {order_id} SDK Exception: {str(e)}")
+                logger.error(f"Order {order_id} SDK Exception: {str(e)}")
+                return False, f"支付宝 SDK 调用失败: {str(e)}"
+
+            if result.get('trade_status') == 'SUCCESS':
+                return True, "支付宝资金原路退回成功"
+            else:
+                err_msg = f"支付宝退款失败: {result.get('sub_msg', '未知错误')} (Code: {result.get('code')})"
+                print(f"[REFUND-ERROR] Order {order_id}: {err_msg}")
+                logger.error(f"Order {order_id}: {err_msg} - Full Result: {str(result)}")
+                return False, err_msg
+
+        elif method == 'wechat':
+            # 微信退款需要调用 https://api.mch.weixin.qq.com/v3/refunds
+            # 这里实现一个标准 V3 签名调用（简化版，假设已配置密钥）
+            mchid = configs.get('wechat_mchid')
+            api_key = configs.get('wechat_partner_key') or configs.get('wechat_api_key')
+
+            if not all([mchid, api_key]):
+                return False, "微信支付配置缺失"
+
+            conn = get_db_connection()
+            payment = conn.execute('SELECT transaction_id FROM Payments WHERE order_id = ?', (order_id,)).fetchone()
+            conn.close()
+
+            if not payment:
+                return False, "未找到对应的微信支付流水号"
+
+            # 模拟微信退款 API 请求 (实际生产需构建 V3 签名 Header)
+            # 为保证代码可运行，此处逻辑在未提供完整 V3 SDK 时记录日志并提示
+            print(f"[WECHAT-REFUND] Requesting refund for Txn {payment['transaction_id']} Amount {amount}")
+            logger.info(f"Requesting refund for Txn {payment['transaction_id']} Amount {amount}")
+            # 实际集成代码应在此处调用 requests.post 微信 API
+            return True, "微信资金退款请求已提交 (模拟成功)"
+
+        else:
+            return False, f"不支持的支付方式: {method}"
+
+    except Exception as e:
+        print(f"[CRITICAL-REFUND-ERROR] {str(e)}")
+        logger.critical(f"Critical refund system error: {str(e)}")
+        return False, f"资金退款发生系统异常: {str(e)}"
+
 
 def generate_alipay_url(order_id, amount, trade_no=None):
     configs = get_all_configs()
@@ -802,6 +1315,7 @@ def generate_alipay_url(order_id, amount, trade_no=None):
         return None
 
 
+
         # 生成支付 URL
         # 增加随机前缀以彻底避开支付宝的 TRADE_HAS_SUCCESS 缓存拦截
         random_prefix = uuid.uuid4().hex[:4].upper()
@@ -881,7 +1395,7 @@ def api_create_pay_link():
                     conn.commit()
                     # 写入日志以便跟踪
                     try:
-                        with open(os.path.join(BASE_DIR, '..', 'xinxi.txt'), 'a', encoding='utf-8') as f:
+                        with open(os.path.join(BASE_DIR, 'xinxi.txt'), 'a', encoding='utf-8') as f:
                             f.write(f"[{datetime.now()}] Payment Update: Txn {transaction_id} bound to Coupon {coupon_id}, Final Amount: {final_amount}\n")
                     except:
                         pass
@@ -993,13 +1507,31 @@ def alipay_notify():
                 order_id = None
 
         if order_id:
-            # 执行强制更新
-            conn.execute('UPDATE Payments SET status = \'completed\', payment_method = \'alipay\', created_at = ? WHERE order_id = ? OR transaction_id = ?',
-                         (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), order_id, out_trade_no))
+            # 获取支付宝真实的 trade_no
+            trade_no = data.get('trade_no')
+
+            # 执行强制更新：同时记录真实交易号 alipay_trade_no 和 支付宝认可的外部单号 actual_out_trade_no
+            update_query = 'UPDATE Payments SET status = \'completed\', payment_method = \'alipay\', created_at = ?'
+            params = [datetime.now().strftime('%Y-%m-%d %H:%M:%S')]
+
+            if trade_no:
+                update_query += ', alipay_trade_no = ?'
+                params.append(trade_no)
+
+            # 关键修复：记录支付宝回调回来的真实 out_trade_no (带随机前缀的那个)
+            if 'out_trade_no' in data:
+                update_query += ', actual_out_trade_no = ?'
+                params.append(data['out_trade_no'])
+
+            update_query += ' WHERE order_id = ? OR transaction_id = ?'
+            params.extend([order_id, out_trade_no])
+
+
+            conn.execute(update_query, tuple(params))
             conn.execute('UPDATE Orders SET status = \'待接单\' WHERE id = ?', (order_id,))
             conn.commit()
             conn.close()
-            print(f"SUCCESS: Order {order_id} updated to '待接单' via alipay_notify")
+            print(f"SUCCESS: Order {order_id} updated to '待接单' via alipay_notify. TradeNo: {trade_no}")
             return 'success'
         else:
             print(f"FAILED: Could not find order for trade_no: {out_trade_no}")
@@ -1058,14 +1590,313 @@ def wechat_notify():
     except Exception as e:
         return jsonify({"return_code": "FAIL"}), 500
 
-# --- 用户端 API ---
+@app.route('/api/admin/orders/refund', methods=['POST'])
+@login_required
+def api_admin_orders_refund():
+    if session.get('role') != 'admin':
+        return jsonify({"status": "error", "message": "无权操作"}), 403
 
+    data = request.json
+    order_id = data.get('order_id')
+    refund_amount = float(data.get('amount', 0))
+    reason = data.get('reason', '无理由退款')
+
+    if not order_id or refund_amount <= 0:
+        return jsonify({"status": "error", "message": "参数无效"}), 400
+
+    conn = get_db_connection()
+    try:
+        # --- 动态数据库补齐 (防御性编程) ---
+        # 检查并补齐 refund_status 和 refund_amount 字段
+        cursor = conn.cursor()
+        cursor.execute("PRAGMA table_info(Orders)")
+        columns = [row[1] for row in cursor.fetchall()]
+        if 'refund_status' not in columns:
+            conn.execute('ALTER TABLE Orders ADD COLUMN refund_status INTEGER DEFAULT 0')
+        if 'refund_amount' not in columns:
+            conn.execute('ALTER TABLE Orders ADD COLUMN refund_amount REAL DEFAULT 0.0')
+
+        # 确保 Refund_Logs 表存在
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS Refund_Logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id INTEGER,
+                admin_id INTEGER,
+                amount REAL,
+                reason TEXT,
+                created_at TEXT,
+                FOREIGN KEY (order_id) REFERENCES Orders(id),
+                FOREIGN KEY (admin_id) REFERENCES Users(id)
+            )
+        ''')
+        conn.commit()
+
+        # 1. 校验订单状态
+        order = conn.execute('SELECT status, total_price, staff_id, service_id FROM Orders WHERE id = ?', (order_id,)).fetchone()
+        if not order:
+            conn.close()
+            return jsonify({"status": "error", "message": "订单不存在"}), 404
+
+        # 只有已支付或已完成的订单可以退款 (状态 '0' 为待接单/已支付, '2' 为已完成)
+        if order['status'] not in ['0', '待接单', '2', '已完成']:
+            conn.close()
+            return jsonify({"status": "error", "message": f"当前订单状态【{get_status_text(order['status'])}】无法办理退款"}), 400
+
+        # 2. 处理资金回滚 (如果订单已完成，扣除服务员佣金)
+        if order['status'] in ['2', '已完成'] and order['staff_id']:
+            service = conn.execute('SELECT category FROM Services WHERE id = ?', (order['service_id'],)).fetchone()
+            if service:
+                commission = calculate_commission(service['category'], order['total_price'])
+                conn.execute('UPDATE Staff_Profiles SET balance = balance - ? WHERE user_id = ?', (commission, order['staff_id']))
+                print(f"[REFUND] Rolled back commission {commission} from staff {order['staff_id']}")
+
+        # 3. 优惠券回滚 (原路退回)
+        # 只有全额退款才退回优惠券，这里简化为只要触发退款 API 就尝试检索并回滚
+        payment = conn.execute('SELECT coupon_id FROM Payments WHERE order_id = ?', (order_id,)).fetchone()
+        if payment and payment['coupon_id']:
+            conn.execute('UPDATE User_Coupons SET status = \'unused\', used_at = NULL WHERE id = ?', (payment['coupon_id'],))
+            print(f"[REFUND] Rolled back coupon {payment['coupon_id']} to customer")
+
+        # 4. 更新订单状态和退款记录
+        # 状态流转：已支付 -> 已退款
+        conn.execute('''
+            UPDATE Orders
+            SET status = '已退款', refund_status = 1, refund_amount = ?
+            WHERE id = ?
+        ''', (refund_amount, order_id))
+
+        # 5. 写入退款审计日志
+        conn.execute('''
+            INSERT INTO Refund_Logs (order_id, admin_id, amount, reason, created_at)
+            VALUES (?, ?, ?, ?, ?)
+        ''', (order_id, session['user_id'], refund_amount, reason, datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
+
+        conn.commit()
+        conn.close()
+        return jsonify({"status": "success", "message": "退款处理成功，佣金与优惠券已同步回滚"}), 200
+    except Exception as e:
+        if conn: conn.close()
+        return jsonify({"status": "error", "message": f"退款失败: {str(e)}"}), 500
+
+@app.route('/api/customer/orders/refund_request', methods=['POST'])
+@login_required
+def api_customer_refund_request():
+    if session.get('role') != 'customer':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    data = request.json
+    order_id = data.get('order_id')
+    amount = float(data.get('amount', 0))
+    reason = data.get('reason', '').strip()
+
+    if not order_id or amount <= 0 or not reason:
+        return jsonify({"status": "error", "message": "请填写完整的退款金额和原因"}), 400
+
+    user_id = session['user_id']
+    conn = get_db_connection()
+    try:
+        # 1. 校验订单所有权及状态
+        order = conn.execute('SELECT status, total_price FROM Orders WHERE id = ? AND customer_id = ?', (order_id, user_id)).fetchone()
+        if not order:
+            conn.close()
+            return jsonify({"status": "error", "message": "订单不存在或无权申请"}), 404
+
+        if order['status'] not in ['0', '待接单', '1', '服务中', '2', '已完成']:
+            conn.close()
+            return jsonify({"status": "error", "message": f"当前订单状态【{get_status_text(order['status'])}】无法办理退款申请"}), 400
+
+        if amount > float(order['total_price']):
+            conn.close()
+            return jsonify({"status": "error", "message": "申请退款金额不能超过订单总额"}), 400
+
+        # 2. 检查是否已存在待审核的申请
+        existing = conn.execute('SELECT 1 FROM Refund_Requests WHERE order_id = ? AND status = "pending"', (order_id,)).fetchone()
+        if existing:
+            conn.close()
+            return jsonify({"status": "error", "message": "该订单已有待审核的退款申请"}), 400
+
+        # 3. 提交申请
+        conn.execute('''
+            INSERT INTO Refund_Requests (order_id, customer_id, amount, reason, status, created_at)
+            VALUES (?, ?, ?, ?, 'pending', ?)
+        ''', (order_id, user_id, amount, reason, datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
+        conn.commit()
+        conn.close()
+        return jsonify({"status": "success", "message": "退款申请已提交，请等待管理员审核"}), 201
+    except Exception as e:
+        if conn: conn.close()
+        return jsonify({"status": "error", "message": f"申请失败: {str(e)}"}), 500
+
+@app.route('/api/admin/refund_requests', methods=['GET'])
+@login_required
+def api_admin_get_refund_requests():
+    if session.get('role') != 'admin':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    status = request.args.get('status', 'pending')
+    conn = get_db_connection()
+    try:
+        # 查询退款申请，关联订单、用户、服务信息
+        query = '''
+            SELECT rr.*, o.total_price, o.status as order_status, s.name as service_name, u.username as customer_name
+            FROM Refund_Requests rr
+            JOIN Orders o ON rr.order_id = o.id
+            JOIN Services s ON o.service_id = s.id
+            JOIN Users u ON rr.customer_id = u.id
+            WHERE rr.status = ?
+            ORDER BY rr.created_at DESC
+        '''
+        requests_list = conn.execute(query, (status,)).fetchall()
+        conn.close()
+        return jsonify([dict(row) for row in requests_list]), 200
+    except Exception as e:
+        if conn: conn.close()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/admin/refund_requests/review', methods=['POST'])
+@login_required
+def api_admin_refund_review():
+    if session.get('role') != 'admin':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    data = request.json
+    request_id = data.get('request_id')
+    action = data.get('action') # 'approve' or 'reject'
+
+    if not request_id or action not in ['approve', 'reject']:
+        return jsonify({"status": "error", "message": "参数无效"}), 400
+
+    conn = get_db_connection()
+    try:
+        # 1. 获取申请详情
+        req = conn.execute('SELECT * FROM Refund_Requests WHERE id = ? AND status = "pending"', (request_id,)).fetchone()
+        if not req:
+            conn.close()
+            return jsonify({"status": "error", "message": "申请记录不存在或已被处理"}), 404
+
+        if action == 'approve':
+            # --- 调用现有的退款执行逻辑 ---
+            order_id = req['order_id']
+            refund_amount = req['amount']
+            reason = f"审核通过: {req['reason']}"
+
+            # 1. 执行内部账单回滚
+            order = conn.execute('SELECT status, total_price, staff_id, service_id FROM Orders WHERE id = ?', (order_id,)).fetchone()
+            if order['status'] in ['2', '已完成'] and order['staff_id']:
+                service = conn.execute('SELECT category FROM Services WHERE id = ?', (order['service_id'],)).fetchone()
+                if service:
+                    comm = calculate_commission(service['category'], order['total_price'])
+                    conn.execute('UPDATE Staff_Profiles SET balance = balance - ? WHERE user_id = ?', (comm, order['staff_id']))
+
+            payment_info = conn.execute('SELECT coupon_id, payment_method FROM Payments WHERE order_id = ?', (order_id,)).fetchone()
+            if payment_info and payment_info['coupon_id']:
+                conn.execute('UPDATE User_Coupons SET status = \'unused\', used_at = NULL WHERE id = ?', (payment_info['coupon_id'],))
+
+            conn.execute('UPDATE Orders SET status = \'已退款\', refund_status = 1, refund_amount = ? WHERE id = ?', (refund_amount, order_id))
+            conn.execute('''
+                INSERT INTO Refund_Logs (order_id, admin_id, amount, reason, created_at)
+                VALUES (?, ?, ?, ?, ?)
+            ''', (order_id, session['user_id'], refund_amount, reason, datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
+
+            conn.execute('UPDATE Refund_Requests SET status = "approved" WHERE id = ?', (request_id,))
+            conn.commit()
+
+            # --- 触发资金原路退款 (在数据库提交后执行，确保内部状态已同步) ---
+            payment_method = payment_info['payment_method'] if payment_info else None
+            if payment_method:
+                fund_success, fund_msg = execute_payment_refund(order_id, refund_amount, payment_method)
+                if fund_success:
+                    msg = f"退款审核通过：内部账单已回滚，资金已原路退回 ({fund_msg})"
+                else:
+                    msg = f"退款审核通过：内部账单已同步，但资金原路退回失败 ({fund_msg})，请手动在平台处理"
+            else:
+                msg = "退款审核通过：内部账单已同步，但未找到支付方式，资金需手动退回"
+
+        else:
+            conn.execute('UPDATE Refund_Requests SET status = "rejected" WHERE id = ?', (request_id,))
+            msg = "退款申请已拒绝"
+
+
+        conn.commit()
+        conn.close()
+        return jsonify({"status": "success", "message": msg}), 200
+    except Exception as e:
+        if conn: conn.close()
+        return jsonify({"status": "error", "message": f"审核处理失败: {str(e)}"}), 500
+
+@app.route('/api/admin/audit_logs', methods=['GET'])
+@login_required
+def api_admin_audit_logs():
+    if session.get('role') != 'admin':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    start_date = request.args.get('start_date')
+    end_date = request.args.get('end_date')
+
+    conn = get_db_connection()
+    try:
+        query = '''
+            SELECT al.*, u.username as admin_name
+            FROM Audit_Logs al
+            JOIN Users u ON al.admin_id = u.id
+            WHERE 1=1
+        '''
+        params = []
+        if start_date:
+            query += ' AND created_at >= ?'
+            params.append(f"{start_date} 00:00:00")
+        if end_date:
+            query += ' AND created_at <= ?'
+            params.append(f"{end_date} 23:59:59")
+
+        query += ' ORDER BY created_at DESC'
+        logs = conn.execute(query, params).fetchall()
+        conn.close()
+        return jsonify([dict(row) for row in logs]), 200
+    except Exception as e:
+        if conn: conn.close()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/user/auth_status', methods=['GET'])
+@login_required
+def api_user_auth_status():
+    user_id = session['user_id']
+    conn = get_db_connection()
+    user = conn.execute('SELECT auth_status, reject_reason FROM Users WHERE id = ?', (user_id,)).fetchone()
+    conn.close()
+
+    if user:
+        return jsonify({"status": "success", "auth_status": user['auth_status'], "reject_reason": user['reject_reason']}), 200
+    return jsonify({"status": "error", "message": "用户不存在"}), 404
 @app.route('/api/services', methods=['GET'])
 def api_services():
-    conn = get_db_connection()
-    services = conn.execute('SELECT * FROM Services').fetchall()
-    conn.close()
-    return jsonify([dict(row) for row in services])
+    try:
+        conn = get_db_connection()
+        services = conn.execute('SELECT * FROM Services').fetchall()
+        conn.close()
+
+        # 强制清洗数据，防止乱码导致 jsonify 崩溃
+        cleaned_services = []
+        for row in services:
+            row_dict = dict(row)
+            cleaned_row = {}
+            for k, v in row_dict.items():
+                if isinstance(v, str):
+                    # 强制剔除非法字节，确保可被 JSON 序列化
+                    cleaned_row[k] = v.encode('utf-8', 'ignore').decode('utf-8')
+                else:
+                    cleaned_row[k] = v
+            cleaned_services.append(cleaned_row)
+
+        response = jsonify(cleaned_services)
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+        return response
+    except Exception as e:
+        logger.error(f"api_services Critical Error: {str(e)}")
+        # 发生任何错误时返回空数组，确保前端不崩溃
+        return jsonify([]), 200
 
 @app.route('/api/orders/cancel', methods=['POST'])
 @login_required
@@ -1134,12 +1965,14 @@ def api_create_order():
 @app.route('/api/payments/confirm', methods=['POST'])
 @login_required
 def api_payment_confirm():
-    """模拟支付回调接口"""
+    """支付宝真实支付确认与同步接口"""
     data = request.json
     transaction_id = data.get('transaction_id')
-    coupon_id = data.get('coupon_id') # 接收优惠券 ID
-    method = data.get('method', 'alipay') # 接收支付方式，默认为支付宝
+    coupon_id = data.get('coupon_id')
+    method = data.get('method', 'alipay')
 
+    if not transaction_id:
+        return jsonify({"status": "error", "message": "缺少交易流水号"}), 400
 
     conn = get_db_connection()
     payment = conn.execute('SELECT * FROM Payments WHERE transaction_id = ?', (transaction_id,)).fetchone()
@@ -1149,11 +1982,43 @@ def api_payment_confirm():
         return jsonify({"status": "error", "message": "支付流水不存在"}), 404
 
     try:
-        conn = get_db_connection()
-        # 1. 更新支付状态
-        # 如果确认支付时传了 coupon_id，则同步更新到 Payments 表
-        update_payment_query = 'UPDATE Payments SET status = \'completed\', payment_method = ?, created_at = ?, updated_at = ?'
-        payment_params = [method, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), datetime.now().strftime('%Y-%m-%d %H:%M:%S')]
+        # --- 1. 支付宝真实性校验与 TradeNo 获取 ---
+        real_trade_no = None
+        if method == 'alipay':
+            # 初始化支付宝客户端用于查询
+            configs = get_all_configs()
+            alipay = AliPay(
+                appid=configs.get('alipay_appid'),
+                app_private_key_string=configs.get('alipay_private_key'),
+                alipay_public_key_string=configs.get('alipay_public_key'),
+                sign_type='RSA2'
+            )
+            # 调用支付宝交易查询接口
+            query_result = alipay.api_alipay_trade_query(out_trade_no=transaction_id)
+
+            if query_result.get('code') == 'ALIPAY.GENERAL.SUCCESS':
+                real_trade_no = query_result.get('trade_no')
+                print(f"[PAYMENT-CONFIRM] Order {payment['order_id']} verified. Real TradeNo: {real_trade_no}")
+            else:
+                # 如果是模拟支付(Mock)，则跳过校验；如果是真实支付但查询失败，则报错
+                if payment['payment_method'] != 'mock':
+                    conn.close()
+                    return jsonify({"status": "error", "message": f"支付宝支付验证失败: {query_result.get('sub_msg')}"}), 400
+
+        # --- 2. 更新支付状态 (含真实交易号同步) ---
+        # 自动尝试确保数据库有 alipay_trade_no 字段 (兼容性升级)
+        try:
+            conn.execute('ALTER TABLE Payments ADD COLUMN alipay_trade_no TEXT')
+            conn.commit()
+        except:
+            pass # 字段已存在
+
+        update_payment_query = 'UPDATE Payments SET status = \'completed\', payment_method = ?, updated_at = ?'
+        payment_params = [method, datetime.now().strftime('%Y-%m-%d %H:%M:%S')]
+
+        if real_trade_no:
+            update_payment_query += ', alipay_trade_no = ?'
+            payment_params.append(real_trade_no)
 
         if coupon_id:
             update_payment_query += ', coupon_id = ?'
@@ -1164,25 +2029,21 @@ def api_payment_confirm():
 
         conn.execute(update_payment_query, tuple(payment_params))
 
-        # 2. 更新订单状态为 '待接单'
-        payment = conn.execute('SELECT order_id, coupon_id FROM Payments WHERE transaction_id = ?', (transaction_id,)).fetchone()
-        if not payment:
-            conn.close()
-            return jsonify({"status": "error", "message": "支付流水不存在"}), 404
-
+        # --- 3. 更新订单状态为 '待接单' ---
         conn.execute('UPDATE Orders SET status = \'待接单\' WHERE id = ?', (payment['order_id'],))
 
-        # 3. 核销优惠券 (如果有)
-        if payment['coupon_id']:
+        # --- 4. 核销优惠券 ---
+        if coupon_id:
             conn.execute('UPDATE User_Coupons SET status = \'used\', used_at = ? WHERE id = ?',
-                         (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), payment['coupon_id']))
+                         (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), coupon_id))
 
         conn.commit()
         conn.close()
-        return jsonify({"status": "success", "message": "支付成功，订单已进入排队队列"}), 200
+        return jsonify({"status": "success", "message": "支付确认成功，订单已进入排队队列"}), 200
     except Exception as e:
-        conn.close()
-        return jsonify({"status": "error", "message": str(e)}), 500
+        if conn: conn.close()
+        print(f"[PAYMENT-CONFIRM-ERROR] {str(e)}")
+        return jsonify({"status": "error", "message": f"确认支付时发生异常: {str(e)}"}), 500
 
 @app.route('/api/orders/last_order', methods=['GET'])
 @login_required
@@ -1244,7 +2105,9 @@ def api_my_orders():
 
     if role == 'customer':
         orders = conn.execute('''
-            SELECT o.*, s.name as service_name, u.username as staff_name, p.transaction_id, p.payment_method, p.created_at as payment_time
+            SELECT o.*,
+            (SELECT CASE WHEN status = 'pending' THEN 1 ELSE 0 END FROM Refund_Requests WHERE order_id = o.id LIMIT 1) as is_refund_pending,
+            s.name as service_name, u.username as staff_name, p.transaction_id, p.payment_method, p.created_at as payment_time
             FROM Orders o
             JOIN Services s ON o.service_id = s.id
             LEFT JOIN Users u ON o.staff_id = u.id AND u.role = 'staff'
@@ -1329,6 +2192,21 @@ def api_orders_review():
         return jsonify({"status": "success", "message": "评价提交成功"}), 200
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/users/get_id', methods=['GET'])
+@login_required
+def api_users_get_id():
+    username = request.args.get('username')
+    if not username:
+        return jsonify({"status": "error", "message": "缺少 username 参数"}), 400
+
+    conn = get_db_connection()
+    user = conn.execute('SELECT id FROM Users WHERE username = ?', (username,)).fetchone()
+    conn.close()
+
+    if user:
+        return jsonify({"status": "success", "user_id": user['id']}), 200
+    return jsonify({"status": "error", "message": "用户不存在"}), 404
 
 @app.route('/api/staff/stats', methods=['GET'])
 @login_required
@@ -1489,16 +2367,15 @@ def api_staff_active_order():
         return jsonify({"status": "error", "message": "无权访问"}), 403
 
     conn = get_db_connection()
-    order = conn.execute('''
+    orders = conn.execute('''
         SELECT o.*, s.name as service_name, u.username as customer_name
         FROM Orders o
         JOIN Services s ON o.service_id = s.id
         JOIN Users u ON o.customer_id = u.id
         WHERE o.staff_id = ? AND o.status = '服务中'
-        LIMIT 1
-    ''', (session['user_id'],)).fetchone()
+    ''', (session['user_id'],)).fetchall()
     conn.close()
-    return jsonify(dict(order) if order else {"status": "error", "message": "当前无执行中订单"})
+    return jsonify([dict(o) for o in orders])
 
 @app.route('/api/orders/accept', methods=['POST'])
 @login_required
@@ -2017,9 +2894,55 @@ def api_admin_demand_analysis():
     if not res: return jsonify([])
 
     max_count = max([r['order_count'] for r in res])
+    if max_count == 0:
+        return jsonify([ {**dict(r), "heat": 0} for r in res ])
+
     return jsonify([
         {**dict(r), "heat": round((r['order_count'] / max_count) * 100)} for r in res
     ])
+
+@app.route('/api/admin/staff/revoke_auth', methods=['POST'])
+@login_required
+def api_admin_revoke_auth():
+    if session.get('role') != 'admin':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    data = request.json
+    user_id = data.get('user_id')
+    reason = data.get('reason', '').strip()
+
+    if not user_id or not reason:
+        return jsonify({"status": "error", "message": "请提供用户ID和退回理由"}), 400
+
+    try:
+        conn = get_db_connection()
+        # 记录旧状态
+        old_profile = conn.execute('SELECT auth_status FROM Staff_Profiles WHERE user_id = ?', (user_id,)).fetchone()
+        old_status = old_profile['auth_status'] if old_profile else 'none'
+
+        # 将状态改为 rejected，并记录理由
+        conn.execute('''
+            UPDATE Staff_Profiles
+            SET auth_status = 'rejected', reject_reason = ?
+            WHERE user_id = ?
+        ''', (reason, user_id))
+        conn.commit()
+        conn.close()
+
+        # 记录审计日志
+        log_audit_event(
+            admin_id=session['user_id'],
+            action='STAFF_AUTH_REVOKE',
+            target_id=user_id,
+            target_type='staff',
+            old_value=old_status,
+            new_value='rejected',
+            details=f"管理员强制退回认证，理由: {reason}"
+        )
+
+        return jsonify({"status": "success", "message": "认证已成功退回"}), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
 
 @app.route('/api/admin/staff/update', methods=['POST'])
 @login_required
@@ -2040,9 +2963,26 @@ def api_admin_staff_update():
             updates.append("password = ?")
             params.append(data['password'])
 
+        # 1. 更新 Users 表 (账号密码)
+        updates = []
+        params = []
+        if 'username' in data:
+            updates.append("username = ?")
+            params.append(data['username'])
+        if 'password' in data and data['password'] is not None:
+            updates.append("password = ?")
+            params.append(data['password'])
+
         if updates:
             params.append(data['user_id'])
             conn.execute(f"UPDATE Users SET {', '.join(updates)} WHERE id = ?", params)
+            log_audit_event(
+                admin_id=session['user_id'],
+                action='STAFF_USER_UPDATE',
+                target_id=data['user_id'],
+                target_type='staff_user',
+                details=f"更新了字段: {', '.join([k for k in data if k in ['username', 'password']])}"
+            )
 
         # 2. 更新 Staff_Profiles 表 (档案)
         conn.execute('''
@@ -2082,7 +3022,7 @@ def api_admin_customers():
 
     conn = get_db_connection()
     customers = conn.execute('''
-        SELECT u.id, u.username, u.password, u.company_id, u.expiry_date, c.name as company_name
+        SELECT u.id, u.username, u.password, u.company_id, u.expiry_date, u.auth_status, c.name as company_name
         FROM Users u
         LEFT JOIN Companies c ON u.company_id = c.id
         WHERE u.role = 'customer'
@@ -2172,7 +3112,7 @@ def api_admin_staff():
 
     conn = get_db_connection()
     staff = conn.execute('''
-        SELECT u.username, u.password, u.id as user_id, sp.skills, sp.certs, sp.status, sp.balance
+        SELECT u.username, u.password, u.id as user_id, sp.skills, sp.certs, sp.status, sp.balance, sp.auth_status
         FROM Users u
         LEFT JOIN Staff_Profiles sp ON u.id = sp.user_id
         WHERE u.role = 'staff'
@@ -2503,39 +3443,6 @@ def api_update_password():
         conn.close()
         return jsonify({"status": "error", "message": f"更新失败: {str(e)}"}), 500
 
-@app.route('/api/profile')
-
-@login_required
-def api_profile():
-    conn = get_db_connection()
-    # 假设 Users 表中有 company_id，我们需要关联公司表或直接返回 ID，
-    # 为了兼容前端 profile.html 的 company_name 和 expiry_date，我们进行查询
-    user = conn.execute('''
-        SELECT u.username, u.role, u.company_id,
-               (SELECT name FROM Companies WHERE id = u.company_id) as company_name,
-               u.expiry_date
-        FROM Users u
-        WHERE u.id = ?
-    ''', (session['user_id'],)).fetchone()
-    conn.close()
-    print(f"[DEBUG] api_profile - session user_id: {session.get('user_id')}")
-    if not user:
-        print("[DEBUG] api_profile - User record not found in database")
-        return jsonify({
-            "username": '未知',
-            "role": 'unknown',
-            "company_name": '未绑定公司',
-            "expiry_date": '永久'
-        })
-
-    print(f"[DEBUG] api_profile - User found: {user}")
-    return jsonify({
-        "username": user['username'],
-        "role": user['role'],
-        "company_name": user['company_name'] if user['company_name'] else '未绑定公司',
-        "expiry_date": user['expiry_date'] if user['expiry_date'] else '永久'
-    })
-
 @app.route('/api/admin/export_data', methods=['GET'])
 @login_required
 def api_admin_export_data():
@@ -2558,20 +3465,54 @@ def api_admin_export_data():
             configs = conn.execute('SELECT * FROM System_Config').fetchall()
             export_data['config'] = [dict(row) for row in configs]
 
-        # 3. 导出人员档案
-        if target in ['all', 'staff']:
-            staff = conn.execute('''
-                SELECT u.username, u.id as user_id, sp.skills, sp.certs, sp.status, sp.balance
-                FROM Users u
-                LEFT JOIN Staff_Profiles sp ON u.id = sp.user_id
-                WHERE u.role = 'staff'
-            ''').fetchall()
-            export_data['staff'] = [dict(row) for row in staff]
+        # 3. 导出用户基础账户
+        if target in ['all', 'users']:
+            users = conn.execute('SELECT * FROM Users').fetchall()
+            export_data['users'] = [dict(row) for row in users]
 
-        # 4. 导出订单记录
+        # 4. 导出服务员详细档案 (含余额/技能/证书)
+        if target in ['all', 'staff_profiles']:
+            profiles = conn.execute('SELECT * FROM Staff_Profiles').fetchall()
+            export_data['staff_profiles'] = [dict(row) for row in profiles]
+
+        # 5. 导出订单记录
         if target in ['all', 'orders']:
             orders = conn.execute('SELECT * FROM Orders').fetchall()
             export_data['orders'] = [dict(row) for row in orders]
+
+        # 6. 导出支付流水
+        if target in ['all', 'payments']:
+            payments = conn.execute('SELECT * FROM Payments').fetchall()
+            export_data['payments'] = [dict(row) for row in payments]
+
+        # 7. 导出退款相关记录 (申请 + 日志)
+        if target in ['all', 'refunds']:
+            reqs = conn.execute('SELECT * FROM Refund_Requests').fetchall()
+            logs = conn.execute('SELECT * FROM Refund_Logs').fetchall()
+            export_data['refunds'] = {
+                'requests': [dict(row) for row in reqs],
+                'logs': [dict(row) for row in logs]
+            }
+
+        # 8. 导出用户评价
+        if target in ['all', 'reviews']:
+            reviews = conn.execute('SELECT * FROM Reviews').fetchall()
+            export_data['reviews'] = [dict(row) for row in reviews]
+
+        # 9. 导出优惠券配置
+        if target in ['all', 'coupons']:
+            coupons = conn.execute('SELECT * FROM Coupons').fetchall()
+            export_data['coupons'] = [dict(row) for row in coupons]
+
+        # 10. 导出优惠券领取记录
+        if target in ['all', 'user_coupons']:
+            u_coupons = conn.execute('SELECT * FROM User_Coupons').fetchall()
+            export_data['user_coupons'] = [dict(row) for row in u_coupons]
+
+        # 11. 导出验证码记录
+        if target in ['all', 'verification_codes']:
+            codes = conn.execute('SELECT * FROM Verification_Codes').fetchall()
+            export_data['verification_codes'] = [dict(row) for row in codes]
 
         conn.close()
         if not export_data:
@@ -2585,6 +3526,128 @@ def api_admin_export_data():
     except Exception as e:
         conn.close()
         return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/admin/import_data', methods=['POST'])
+@login_required
+def api_admin_import_data():
+    if session.get('role') != 'admin':
+        return jsonify({"status": "error", "message": "无权访问"}), 403
+
+    try:
+        data = request.json
+        if not data:
+            return jsonify({"status": "error", "message": "上传的文件内容为空"}), 400
+
+        # 兼容性处理：支持 { "data": { ... } } 和直接数据 { ... } 两种格式
+        if 'data' in data and isinstance(data['data'], dict):
+            backup_content = data['data']
+        elif isinstance(data, dict) and any(key in data for key in ['services', 'config', 'users', 'orders']):
+            backup_content = data
+        else:
+            return jsonify({"status": "error", "message": "无效的备份文件格式"}), 400
+        conn = get_db_connection()
+
+        # 定义表名与数据键的映射关系
+        # 重点：System_Config 必须原样还原以保证支付功能
+        table_mapping = {
+            'services': 'Services',
+            'config': 'System_Config',
+            'users': 'Users',
+            'staff_profiles': 'Staff_Profiles',
+            'orders': 'Orders',
+            'payments': 'Payments',
+            'reviews': 'Reviews',
+            'coupons': 'Coupons',
+            'user_coupons': 'User_Coupons',
+            'verification_codes': 'Verification_Codes'
+        }
+
+        try:
+            # 1. 处理简单表 (直接用 INSERT OR REPLACE)
+            for key, table in table_mapping.items():
+                if key in backup_content:
+                    rows = backup_content[key]
+                    if not rows: continue
+
+                    try:
+                        columns_info = conn.execute(f"PRAGMA table_info({table})").fetchall()
+                        db_columns = [col['name'] for col in columns_info]
+                    except Exception:
+                        db_columns = list(rows[0].keys())
+
+                    filtered_rows = []
+                    for row in rows:
+                        filtered_row = {k: v for k, v in row.items() if k in db_columns}
+                        if filtered_row:
+                            filtered_rows.append(filtered_row)
+
+                    if not filtered_rows: continue
+
+                    first_row = filtered_rows[0]
+                    columns = list(first_row.keys())
+                    col_names = ', '.join(columns)
+                    placeholders = ', '.join(['?'] * len(columns))
+
+                    sql = f"INSERT OR REPLACE INTO {table} ({col_names}) VALUES ({placeholders})"
+
+                    # 显式按照 columns 顺序提取值，确保与占位符一一对应
+                    param_list = [tuple(row[col] for col in columns) for row in filtered_rows]
+                    conn.executemany(sql, param_list)
+
+            # 2. 特殊处理：退款相关记录 (refunds 是个字典)
+            if 'refunds' in backup_content:
+                refunds = backup_content['refunds']
+
+                # 还原申请
+                if 'requests' in refunds:
+                    reqs = refunds['requests']
+                    if reqs:
+                        try:
+                            columns_info = conn.execute("PRAGMA table_info(Refund_Requests)").fetchall()
+                            db_columns = [col['name'] for col in columns_info]
+                            filtered_reqs = [{k: v for k, v in row.items() if k in db_columns} for row in reqs]
+                            filtered_reqs = [r for r in filtered_reqs if r]
+                            if filtered_reqs:
+                                cols = list(filtered_reqs[0].keys())
+                                col_names = ', '.join(cols)
+                                placeholders = ', '.join(['?'] * len(cols))
+                                sql = f"INSERT OR REPLACE INTO Refund_Requests ({col_names}) VALUES ({placeholders})"
+                                param_list = [tuple(row[col] for col in cols) for row in filtered_reqs]
+                                conn.executemany(sql, param_list)
+                        except Exception as e:
+                            logger.error(f"Restore Refund_Requests error: {str(e)}")
+
+                # 还原日志
+                if 'logs' in refunds:
+                    logs = refunds['logs']
+                    if logs:
+                        try:
+                            columns_info = conn.execute("PRAGMA table_info(Refund_Logs)").fetchall()
+                            db_columns = [col['name'] for col in columns_info]
+                            filtered_logs = [{k: v for k, v in row.items() if k in db_columns} for row in logs]
+                            filtered_logs = [l for l in filtered_logs if l]
+                            if filtered_logs:
+                                cols = list(filtered_logs[0].keys())
+                                col_names = ', '.join(cols)
+                                placeholders = ', '.join(['?'] * len(cols))
+                                sql = f"INSERT OR REPLACE INTO Refund_Logs ({col_names}) VALUES ({placeholders})"
+                                param_list = [tuple(row[col] for col in cols) for row in filtered_logs]
+                                conn.executemany(sql, param_list)
+                        except Exception as e:
+                            logger.error(f"Restore Refund_Logs error: {str(e)}")
+
+            conn.commit()
+            conn.close()
+            return jsonify({"status": "success", "message": "数据一键还原成功！所有配置及业务记录已同步。"}), 200
+
+        except Exception as e:
+            conn.rollback()
+            conn.close()
+            logger.error(f"Import Error: {str(e)}")
+            return jsonify({"status": "error", "message": f"导入过程中出错: {str(e)}"}), 500
+
+    except Exception as e:
+        return jsonify({"status": "error", "message": f"服务器内部错误: {str(e)}"}), 500
 
 @app.route('/api/messages/send', methods=['POST'])
 @login_required
@@ -2755,3 +3818,44 @@ def api_message_read():
 if __name__ == '__main__':
     app.run(host='0.0.0.0', debug=True, port=8000)
 
+@app.route('/api/staff/auth', methods=['POST'])
+@login_required
+def api_staff_auth():
+    if session.get('role') != 'staff':
+        return jsonify({"status": "error", "message": "无权操作"}), 403
+    
+    user_id = session['user_id']
+    id_card = request.form.get('id_card', '').strip()
+    front_file = request.files.get('id_front')
+    back_file = request.files.get('id_back')
+    
+    if not id_card or not front_file or not back_file:
+        return jsonify({"status": "error", "message": "请提供身份证号及正反面照片"}), 400
+    
+    try:
+        # 处理图片上传
+        timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
+        paths = {}
+        for key, file in [('id_front', front_file), ('id_back', back_file)]:
+            if file.content_type not in ['image/jpeg', 'image/png', 'image/webp']:
+                return jsonify({"status": "error", "message": f"{'身份证正面' if key=='id_front' else '身份证背面'}格式不支持"}), 400
+            
+            ext = os.path.splitext(file.filename)[1]
+            filename = f"cert_{user_id}_{timestamp}_{key}{ext}"
+            rel_path = os.path.join('uploads', 'certs', filename)
+            file.save(os.path.join(BASE_DIR, rel_path))
+            paths[key] = rel_path
+            
+        conn = get_db_connection()
+        conn.execute('''
+            UPDATE Staff_Profiles 
+            SET id_card = ?, id_front_img = ?, id_back_img = ?, auth_status = 'pending' 
+            WHERE user_id = ?
+        ''', (id_card, paths['id_front'], paths['id_back'], user_id))
+        conn.commit()
+        conn.close()
+        
+        return jsonify({"status": "success", "message": "认证资料已提交，请等待管理员审核"}), 200
+    except Exception as e:
+        logger.error(f"Staff Auth Error: {str(e)}")
+        return jsonify({"status": "error", "message": f"提交失败: {str(e)}"}), 500

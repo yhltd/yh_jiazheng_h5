@@ -112,7 +112,23 @@
             try {
                 const userRes = await fetch('/api/profile');
                 const userData = await userRes.json();
-                document.getElementById('userName').innerText = userData.username;
+
+                // 兼容处理：优先使用 nickname, 其次使用 username, 最后使用 '未知用户'
+                const displayUserName = userData.user ? (userData.user.nickname || userData.user.username) : (userData.nickname || userData.username || '未知用户');
+                document.getElementById('userName').innerText = displayUserName;
+
+                // --- 新增：解析 URL 锚点实现自动打开聊天 ---
+                const hash = window.location.hash;
+                if (hash && hash.startsWith('#chat')) {
+                    const params = new URLSearchParams(hash.substring(6)); // 去掉 '#chat?'
+                    const targetId = params.get('id');
+                    const targetName = params.get('name') || '客户';
+                    if (targetId) {
+                        openChatPanel();
+                        openChat(targetId, targetName);
+                    }
+                }
+                // ----------------------------------------
 
                 // 加载真实统计数据
                 const statsRes = await fetch('/api/staff/stats');
@@ -227,9 +243,11 @@
             }
         }
 
-        function openChatPanel() {
+        function openChatPanel(skipList = false) {
             document.getElementById('chatPanel').classList.remove('hidden');
-            loadChatList();
+            if (!skipList) {
+                loadChatList();
+            }
         }
 
         function closeChatPanel() {
@@ -264,18 +282,48 @@
         }
 
         async function openChat(targetId, username) {
+            console.log('Opening chat with:', targetId, username);
             currentChatTarget = targetId;
             document.getElementById('chatTitle').innerText = `对话: ${username}`;
             document.getElementById('chatDetail').classList.remove('hidden');
 
             // 标记为已读
-            await fetch('/api/messages/read', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sender_id: targetId })
-            });
+            try {
+                await fetch('/api/messages/read', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sender_id: targetId })
+                });
+            } catch (e) { console.error('Read marker error:', e); }
 
-            loadMessages();
+            await loadMessages();
+            ensureUserInList(targetId, username);
+        }
+
+        function ensureUserInList(targetId, username) {
+            const container = document.getElementById('chatList');
+            if (!container) return;
+
+            const exists = container.innerHTML.includes(`openChat(${targetId},`);
+            if (exists) return;
+
+            const userHtml = `
+                <div onclick="openChat(${targetId}, '${username}')" class="p-4 border-b cursor-pointer hover:bg-emerald-50 transition-colors relative bg-emerald-100 border-l-4 border-l-emerald-500">
+                    <div class="font-bold text-sm text-slate-800">${username} <span class="text-[10px] text-emerald-600 ml-1">(当前会话)</span></div>
+                    <div class="text-xs text-slate-500 truncate">点击开始对话</div>
+                </div>
+            `;
+
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = userHtml.trim();
+            const newUserElement = tempDiv.firstChild;
+
+            if (container.children.length > 0) {
+                // 尝试插在客服(第一个元素)之后
+                container.insertBefore(newUserElement, container.children[1] || null);
+            } else {
+                container.appendChild(newUserElement);
+            }
         }
 
         async function loadMessages() {
@@ -346,7 +394,8 @@
                         <h4 class="font-bold text-slate-800 text-lg">${t.service_name}</h4>
                         <p class="text-xs text-slate-400 font-mono">单号: #${t.id}</p>
                         <div class="text-xs text-slate-500 space-y-2 mt-3">
-                            <p><i class="fas fa-user mr-2"></i>客户: ${t.customer_name}</p>
+                            <p><i class="fas fa-user mr-2"></i>客户: <span class="text-slate-700 font-medium">${t.customer_name}</span><button onclick="openChat(${t.customer_id}, '${t.customer_name}'); openChatPanel(true);" class="ml-2 text-emerald-600 hover:text-emerald-800 transition-colors" title="联系客户"><i class="fas fa-comment-alt"></i></button></p>
+                            <p><i class="fas fa-map-marker-alt mr-2"></i>地址: <span class="text-slate-700 font-medium">${t.address || '未填写地址'}</span></p>
                             <p><i class="far fa-clock mr-2"></i>预约时间: ${t.appointment_time}</p>
                         </div>
                         <button onclick="acceptTask(${t.id})"

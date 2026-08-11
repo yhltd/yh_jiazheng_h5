@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>模拟支付 - 小海洋</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-50 min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden">
+        <!-- 支付头部 -->
+        <div class="bg-indigo-600 p-8 text-center text-white relative">
+            <a href="customer_home.html" class="absolute left-4 top-8 text-indigo-200 hover:text-white">
+                <i class="fas fa-arrow-left"></i>
+            </a>
+            <div class="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-wallet text-3xl"></i>
+            </div>
+            <h2 class="text-xl font-bold">确认支付</h2>
+            <p class="text-indigo-100 text-sm mt-1">请确认订单金额并完成支付</p>
+        </div>
+
+        <!-- 支付详情 -->
+        <div class="p-6 space-y-6">
+            <div class="flex justify-between items-center pb-4 border-b">
+                <span class="text-slate-500">支付金额</span>
+                <span class="text-3xl font-bold text-slate-800" id="payAmount">￥0.00</span>
+            </div>
+
+            <!-- 优惠券选择区 -->
+            <div class="space-y-3">
+                <label class="block text-sm font-medium text-slate-600">可用优惠券</label>
+                <select id="couponSelect" onchange="updateAmountDisplay()" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none transition-all">
+                    <option value="">无优惠券</option>
+                </select>
+                <div id="couponTip" class="text-[11px] text-indigo-500 font-medium hidden">
+                    <i class="fas fa-tag mr-1"></i> 已选优惠券，实付金额已更新
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <label class="block text-sm font-medium text-slate-600">选择支付方式</label>
+                <div class="grid grid-cols-2 gap-3">
+                    <div onclick="selectMethod('wechat')" id="method-wechat" class="payment-method border-2 border-indigo-600 bg-indigo-50 p-4 rounded-xl cursor-pointer text-center transition-all">
+                        <i class="fab fa-weixin text-2xl text-green-500 mb-2 block"></i>
+                        <span class="text-sm font-bold text-slate-700">微信支付</span>
+                    </div>
+                    <div onclick="selectMethod('alipay')" id="method-alipay" class="payment-method border-2 border-slate-200 p-4 rounded-xl cursor-pointer text-center transition-all">
+                        <i class="fab fa-alipay text-2xl text-blue-500 mb-2 block"></i>
+                        <span class="text-sm font-bold text-slate-700">支付宝</span>
+                    </div>
+                </div>
+            </div>
+
+            <button id="payButton" onclick="processPayment()" class="w-full py-4 bg-indigo-600 text-white rounded-2xl font-bold text-lg shadow-lg hover:bg-indigo-700 transition-all active:scale-95 disabled:bg-slate-400 disabled:cursor-not-allowed">
+                <span id="payButtonText">立即支付</span>
+            </button>
+
+            <p class="text-center text-[10px] text-slate-400">
+                点击支付即表示您同意 <a href="#" class="underline">小海洋服务协议</a>
+            </p>
+        </div>
+    </div>
+
+    <!-- 支付加载遮罩 -->
+    <div id="loadingOverlay" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
+        <div class="bg-white p-8 rounded-3xl text-center shadow-2xl animate-bounce">
+            <i class="fas fa-circle-notch fa-spin text-4xl text-indigo-600 mb-4 block"></i>
+            <p class="font-bold text-slate-800">正在处理支付...</p>
+        </div>
+    </div>
+
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const orderId = params.get('order_id');
+        const transactionId = params.get('txn_id');
+        const originalAmount = params.get('amount');
+        let currentAmount = originalAmount;
+
+        if (!orderId || !transactionId) {
+            alert('非法请求，请重新预约');
+            window.location.href = 'customer_home.html';
+        }
+
+        document.getElementById('payAmount').innerText = `￥${originalAmount}`;
+
+        let selectedMethod = 'wechat';
+        let availableCoupons = [];
+
+        // 初始化：加载可用优惠券
+        async function loadCoupons() {
+            try {
+                const res = await fetch('/api/my_coupons');
+                availableCoupons = await res.json();
+                const select = document.getElementById('couponSelect');
+
+                availableCoupons.forEach(coupon => {
+                    const opt = document.createElement('option');
+                    opt.value = coupon.user_coupon_id;
+                    opt.text = `${coupon.description} (抵扣 ${coupon.value}${coupon.type === 'percent' ? '%' : '元'})`;
+                    select.appendChild(opt);
+                });
+            } catch (e) {
+                console.error('加载优惠券失败:', e);
+            }
+        }
+
+        // 简单的金额预览更新 (前端模拟，最终以接口返回为准)
+        function updateAmountDisplay() {
+            const couponId = document.getElementById('couponSelect').value;
+            const tip = document.getElementById('couponTip');
+
+            if (!couponId) {
+                currentAmount = originalAmount;
+                document.getElementById('payAmount').innerText = `￥${originalAmount}`;
+                tip.classList.add('hidden');
+                return;
+            }
+
+            const coupon = availableCoupons.find(c => c.user_coupon_id == couponId);
+            if (coupon) {
+                let final = floatAmount(originalAmount);
+                if (final >= coupon.min_spend) {
+                    if (coupon.type === 'fixed') final = Math.max(0, final - coupon.value);
+                    else if (coupon.type === 'percent') final = final * (coupon.value / 100.0 > 1 ? coupon.value / 100.0 : coupon.value);
+
+
+                    currentAmount = final.toFixed(2);
+                    document.getElementById('payAmount').innerText = `￥${currentAmount}`;
+                    tip.classList.remove('hidden');
+                } else {
+                    alert(`订单金额不足，未达到该券 ${coupon.min_spend} 元的最低门槛`);
+                    document.getElementById('couponSelect').value = '';
+                    updateAmountDisplay();
+                }
+            }
+        }
+
+        function floatAmount(val) {
+            return parseFloat(val) || 0;
+        }
+
+        function selectMethod(method) {
+            selectedMethod = method;
+            document.querySelectorAll('.payment-method').forEach(el => {
+                el.classList.remove('border-indigo-600', 'bg-indigo-50');
+                el.classList.add('border-slate-200');
+            });
+            const active = document.getElementById(`method-${method}`);
+            active.classList.add('border-indigo-600', 'bg-indigo-50');
+            active.classList.remove('border-slate-200');
+        }
+
+        async function processPayment() {
+            const btn = document.getElementById('payButton');
+            const btnText = document.getElementById('payButtonText');
+            const overlay = document.getElementById('loadingOverlay');
+            const couponId = document.getElementById('couponSelect').value;
+
+            // 零元单特判：如果实付金额为 0，直接模拟支付成功
+            if (parseFloat(currentAmount) === 0) {
+                btn.disabled = true;
+                btnText.innerText = '处理中...';
+                overlay.classList.remove('hidden');
+                simulatePaymentSuccess();
+                return;
+            }
+
+            btn.disabled = true;
+            btnText.innerText = '处理中...';
+            overlay.classList.remove('hidden');
+
+
+            function resetBtn() {
+                btn.disabled = false;
+                btnText.innerText = '立即支付';
+                overlay.classList.add('hidden');
+            }
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+                const res = await fetch('/api/payments/create_pay_link', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        transaction_id: transactionId,
+                        method: selectedMethod,
+                        coupon_id: couponId || null
+                    }),
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+
+                const result = await res.json();
+
+                if (result.status === 'success') {
+                    if (selectedMethod === 'alipay') {
+                        window.location.href = result.url;
+                    } else if (selectedMethod === 'wechat') {
+                        if (typeof WeixinJSBridge === "undefined") {
+                            document.addEventListener('WeixinJSBridgeReady', () => {
+                                callWechatPay(result.params);
+                            }, false);
+                        } else {
+                            callWechatPay(result.params);
+                        }
+                    }
+                } else {
+                    throw new Error(result.message || '创建支付请求失败');
+                }
+            } catch (e) {
+                const msg = e.name === 'AbortError' ? '网络请求超时，请检查网络' : e.message;
+                alert('支付失败: ' + msg);
+                resetBtn();
+            }
+        }
+
+        function callWechatPay(params) {
+            try {
+                if (typeof WeixinJSBridge === 'undefined' || typeof WeixinJSBridge.invoke !== 'function') {
+                    console.warn('WeixinJSBridge.invoke 不可用，执行模拟支付流程');
+                    simulatePaymentSuccess();
+                    return;
+                }
+
+                WeixinJSBridge.invoke(
+                    'getBrandWxaPayRequest', {
+                        "appid": params.appid,
+                        "timeStamp": params.timestamp,
+                        "nonceStr": params.nonce_str,
+                        "package": params.package,
+                        "signType": params.sign_type,
+                        "paySign": params.pay_sign
+                    },
+                    function(res) {
+                        if (res && res.err_msg == "get_brand_wxa_pay_request:ok") {
+                            simulatePaymentSuccess();
+                        } else {
+                            const isWechat = /MicroMessenger/i.test(navigator.userAgent);
+                            if (!isWechat) {
+                                simulatePaymentSuccess();
+                            } else {
+                                alert('支付取消或失败: ' + (res ? res.err_msg : '未知错误'));
+                                document.getElementById('loadingOverlay').classList.add('hidden');
+                            }
+                        }
+                    }
+                );
+            } catch (e) {
+                console.error('Invoke error:', e);
+                simulatePaymentSuccess();
+            }
+        }
+
+        async function simulatePaymentSuccess() {
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            try {
+                const res = await fetch('/api/payments/confirm', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        transaction_id: transactionId,
+                        method: selectedMethod,
+                        coupon_id: document.getElementById('couponSelect').value || null
+                    })
+                });
+                const result = await res.json();
+                if (result.status === 'success') {
+                    alert('支付成功！订单已进入排队状态。');
+                    window.location.href = 'order_detail.html';
+                }
+            } catch (e) {
+                console.error('Simulation error:', e);
+            } finally {
+                document.getElementById('loadingOverlay').classList.add('hidden');
+            }
+        }
+
+        // 页面加载完成后初始化
+        window.onload = () => {
+            loadCoupons();
+        };
+    </script>
+</body>
+</html>

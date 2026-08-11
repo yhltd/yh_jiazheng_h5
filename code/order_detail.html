@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>我的订单 - 小海洋</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         .step-node {
             @apply relative flex flex-col items-center transition-all duration-300;
@@ -142,23 +143,39 @@
         </div>
     </div>
 
+    <!-- 退款申请弹窗 -->
+    <div id="refundModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <h2 class="text-xl font-bold mb-4 text-slate-800">申请退款</h2>
+            <form id="refundForm" class="space-y-4">
+                <input type="hidden" id="refOrderId">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-1">退款金额</label>
+                        <input type="number" id="refAmount" step="0.01" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="0.00" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-1">订单总额</label>
+                        <input type="text" id="refTotal" disabled class="w-full px-4 py-2 bg-slate-50 border rounded-lg text-slate-500 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">退款原因</label>
+                    <textarea id="refReason" rows="3" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="请详细说明申请退款的原因..." required></textarea>
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button type="button" onclick="closeRefundModal()" class="flex-1 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium">取消</button>
+                    <button type="submit" class="flex-1 py-2 rounded-lg bg-red-600 text-white font-bold shadow-md hover:bg-red-700">提交申请</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <footer class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around py-3 text-slate-400">
-        <a href="customer_home.html" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
-            <i class="fas fa-home text-xl mb-1"></i><span class="text-xs">首页</span>
-        </a>
-        <a href="javascript:void(0)" onclick="handleProtectedLink('customer_summary.html')" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
-            <i class="fas fa-chart-pie text-xl mb-1"></i><span class="text-xs">汇总</span>
-        </a>
-        <button onclick="showChatSelection()" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
-            <i class="fas fa-comment-dots text-xl mb-1"></i><span class="text-xs">沟通</span>
-        </button>
-        <a href="javascript:void(0)" onclick="handleProtectedLink('order_detail.html')" class="flex flex-col items-center text-indigo-600 font-bold">
-            <i class="fas fa-calendar-check text-xl mb-1"></i><span class="text-xs">订单</span>
-        </a>
-        <a href="javascript:void(0)" onclick="handleProtectedLink('profile.html')" class="flex flex-col items-center hover:text-indigo-600 transition-colors">
-            <i class="fas fa-user text-xl mb-1"></i><span class="text-xs">我的</span>
-        </a>
-    </footer >
+        <div id="footerNav" class="flex w-full justify-around">
+            <!-- 导航项由 JS 根据角色动态生成 -->
+        </div>
+    </footer>
 
     <!-- 图片预览模态框 -->
     <div id="imagePreviewModal" class="hidden fixed inset-0 bg-black bg-opacity-90 z-[100] flex items-center justify-center p-4" onclick="closeImagePreview()">
@@ -201,9 +218,12 @@
             try {
                 // 获取用户信息
                 const userRes = await fetch('/api/profile');
-                const userData = await userRes.json();
+                const userResponse = await userRes.json();
+                const userData = userResponse.user || userResponse;
                 window.userData = userData; // 将用户信息保存到全局变量以便在 renderOrders中使用
                 document.getElementById('userGreeting').innerText = `你好, ${userData.username}`;
+
+                renderFooterNav(userData.role);
 
                 // 如果是服务员，显示历史订单查询区域并设置默认日期
                 if (userData.role === 'staff') {
@@ -310,7 +330,7 @@
                     <div class="text-xs text-slate-500 space-y-1 mb-4">
                         <p><i class="far fa-clock mr-1"></i>预约时间: ${o.appointment_time}</p>
                         <p><i class="fas fa-credit-card mr-1"></i>支付明细: ${o.payment_time ? `${o.payment_method === 'alipay' ? '支付宝' : (o.payment_method === 'wechat' ? '微信' : '在线支付')} | ${o.payment_time}` : (['待接单', '0', '1', '服务中', '2', '已完成'].includes(o.status) ? '已支付' : '待支付')}</p>
-                        <p><i class="fas fa-user-check mr-1"></i>${o.staff_name ? `服务员: ${o.staff_name}` : (o.customer_name ? `客户: ${o.customer_name}` : '匹配中...')}</p>
+                        <p><i class="fas fa-user-check mr-1"></i>${o.staff_name ? `服务员: ${o.staff_name}` : (o.customer_name ? `<a href="staff_tasks.html#chat?id=${o.customer_id}&name=${encodeURIComponent(o.customer_name)}" class="text-indigo-600 hover:underline font-medium">客户: ${o.customer_name} <i class="fas fa-comment-dots ml-1 text-[10px]"></i></a>` : '匹配中...')}</p>
                         ${o.photo_before || o.photo_after ? `
                         <div class="pt-2">
                             <span class="font-medium text-slate-600 block mb-2"><i class="fas fa-image mr-1"></i>服务照片:</span>
@@ -327,9 +347,17 @@
                                     立即支付
                                 </button>
                             ` : ''}
-                            <button onclick="deleteOrder(${o.id})" class="px-3 py-3 bg-slate-100 text-slate-400 rounded-xl hover:bg-red-50 hover:text-red-500 transition-colors">
-                                <i class="fas fa-trash-alt"></i>
-                            </button>
+                            ${(['待接单', '服务中', '已完成', '0', '1', '2'].includes(o.status) && userData.role === 'customer') ? `
+                                <button onclick="openRefundModal(${o.id}, ${o.total_price})" ${o.is_refund_pending ? 'disabled' : ''} class="flex-1 py-3 border ${o.is_refund_pending ? 'border-slate-200 text-slate-400 bg-slate-50 cursor-not-allowed' : 'border-red-200 text-red-500 rounded-xl font-bold hover:bg-red-50 transition-all active:scale-95'} rounded-xl font-bold">
+                                    ${o.is_refund_pending ? '退款申请中' : '申请退款'}
+                                </button>
+                            ` : ''}
+                            ${!['服务中', '1', '2', '已完成'].includes(o.status) ? `
+                                <button onclick="deleteOrder(${o.id})" class="px-3 py-3 bg-slate-100 text-slate-400 rounded-xl hover:bg-red-50 hover:text-red-500 transition-colors flex items-center gap-1">
+                                    <i class="fas fa-trash-alt"></i>
+                                    <span class="text-xs font-bold">删除</span>
+                                </button>
+                            ` : ''}
                         </div>
                     ` : ''}
                     ${o.status === '已完成' && userData.role === 'customer' ? `
@@ -338,6 +366,41 @@
                         </button>
                     ` : ''}
                 </div>
+            `).join('');
+        }
+
+        function renderFooterNav(role) {
+            const navContainer = document.getElementById('footerNav');
+            if (!navContainer) return;
+
+            let navItems = [];
+            if (role === 'staff') {
+                navItems = [
+                    { href: 'staff_tasks.html', icon: 'fa-list-ul', label: '任务厅', color: 'emerald' },
+                    { href: 'order_execute.html', icon: 'fa-tools', label: '服务中', color: 'emerald' },
+                    { href: 'order_detail.html', icon: 'fa-calendar-check', label: '订单', color: 'emerald', active: true },
+                    { href: 'profile.html', icon: 'fa-user', label: '我的', color: 'emerald' },
+                ];
+            } else if (role === 'admin') {
+                navItems = [
+                    { href: 'admin.html', icon: 'fa-user-shield', label: '管理后台', color: 'blue' },
+                    { href: 'summary.html', icon: 'fa-chart-pie', label: '汇总', color: 'blue' },
+                    { href: 'order_detail.html', icon: 'fa-calendar-check', label: '订单', color: 'blue', active: true },
+                    { href: 'profile.html', icon: 'fa-user', label: '我的', color: 'blue' },
+                ];
+            } else {
+                navItems = [
+                    { href: 'customer_home.html', icon: 'fa-home', label: '首页', color: 'indigo' },
+                    { href: 'customer_summary.html', icon: 'fa-chart-pie', label: '汇总', color: 'indigo' },
+                    { href: 'order_detail.html', icon: 'fa-calendar-check', label: '订单', color: 'indigo', active: true },
+                    { href: 'profile.html', icon: 'fa-user', label: '我的', color: 'indigo' },
+                ];
+            }
+
+            navContainer.innerHTML = navItems.map(item => `
+                <a href="${item.href}" class="flex flex-col items-center ${item.active ? `text-${item.color}-600 font-bold` : `text-slate-400 hover:text-${item.color}-600 transition-colors`}">
+                    <i class="fas ${item.icon} text-xl mb-1"></i><span class="text-xs">${item.label}</span>
+                </a>
             `).join('');
         }
 
@@ -418,6 +481,41 @@
         function closeImagePreview() {
             document.getElementById('imagePreviewModal').classList.add('hidden');
         }
+
+        function openRefundModal(orderId, totalAmount) {
+            document.getElementById('refOrderId').value = orderId;
+            document.getElementById('refTotal').value = `￥${totalAmount}`;
+            document.getElementById('refAmount').value = totalAmount;
+            document.getElementById('refundModal').classList.remove('hidden');
+        }
+
+        function closeRefundModal() {
+            document.getElementById('refundModal').classList.add('hidden');
+        }
+
+        document.getElementById('refundForm').onsubmit = async function(e) {
+            e.preventDefault();
+            const data = {
+                order_id: document.getElementById('refOrderId').value,
+                amount: document.getElementById('refAmount').value,
+                reason: document.getElementById('refReason').value
+            };
+            try {
+                const res = await fetch('/api/customer/orders/refund_request', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                if (res.ok) {
+                    alert(result.message);
+                    closeRefundModal();
+                    init();
+                } else {
+                    alert(result.message || '申请失败');
+                }
+            } catch (e) { alert('网络错误'); }
+        };
 
         async function queryOrders() {
             const startDate = document.getElementById('queryStartDate').value;

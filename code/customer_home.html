@@ -164,7 +164,12 @@
                 </div>
 
                 <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
-                    <label class="block text-sm font-medium text-slate-600 mb-1">服务地址</label>
+                    <div class="flex justify-between items-center mb-2">
+                        <label class="block text-sm font-medium text-slate-600">服务地址</label>
+                        <button type="button" onclick="useSavedAddress()" class="text-[11px] text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 transition-colors">
+                            <i class="fas fa-map-marker-alt"></i> 使用我的默认地址
+                        </button>
+                    </div>
                     <div class="flex flex-wrap gap-2 mb-2">
                         <select id="bookProvince" onchange="updateBookCity()" class="flex-1 min-w-[80px] px-2 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
                             <option value="">省</option>
@@ -307,22 +312,24 @@
         }
 
         async function init() {
+            // 1. 初始化地址数据 (独立执行)
             try {
-                // 初始化地址数据
                 await initAddressData();
+            } catch (e) { console.error('Init address error:', e); }
 
-                // 加载用户信息
+            // 2. 加载用户信息 (核心)
+            try {
                 const userRes = await fetch('/api/profile');
                 if (userRes.ok) {
-                    const userData = await userRes.json();
-                    document.getElementById('userName').innerText = userData.username;
+                    const data = await userRes.json();
+                    const userData = data.user;
+                    document.getElementById('userName').innerText = userData.nickname || userData.username;
                     window.currentUserId = userData.id; // 存储当前用户ID供聊天逻辑使用
 
-                    // 显示退出按钮
                     document.querySelector('nav .flex.items-center.gap-3 div').innerHTML = `
                         <div class="flex items-center gap-2 bg-indigo-500/50 px-3 py-1.5 rounded-full border border-indigo-400/50 backdrop-blur-sm">
                             <i class="fas fa-user-circle text-indigo-200"></i>
-                            <span class="font-medium">${userData.username}</span>
+                            <span class="font-medium">${userData.nickname || userData.username}</span>
                         </div>
                         <a href="profile.html" class="text-indigo-200 hover:text-white transition-colors">
                             <i class="fas fa-cog text-xl"></i>
@@ -332,7 +339,6 @@
                         </a>
                     `;
                 } else {
-                    // 未登录状态
                     document.getElementById('userName').innerText = '访客';
                     document.querySelector('nav .flex.items-center.gap-3').innerHTML = `
                         <div class="flex items-center gap-2 bg-indigo-500/50 px-3 py-1.5 rounded-full border border-indigo-400/50 backdrop-blur-sm">
@@ -344,29 +350,42 @@
                         </a>
                     `;
                 }
+            } catch (e) { console.error('User profile load error:', e); }
 
-                // 检查最后一次订单 (快捷预约)
-                await loadLastOrder();
-
-                // 加载服务列表
-                const servRes = await fetch('/api/services');
-                allServices = await servRes.json();
-                renderCategories();
-
-                // 初始化轮播图
-                startBannerCarousel();
-
-                // 初始化消息轮询
-                startMessagePolling();
-
-                // 检查 URL 中是否有聊天锚点
-                if (window.location.hash === '#chat') {
+            // 3. 聊天参数处理
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                const chatUser = urlParams.get('username');
+                if (chatUser) {
+                    openChatByUsername(chatUser);
+                } else if (window.location.hash === '#chat') {
                     showChatSelection();
                 }
+            } catch (e) { console.error('Chat param error:', e); }
+
+            // 4. 检查最后一次订单 (非核心，失败不影响主页)
+            try {
+                await loadLastOrder();
+            } catch (e) { console.error('Last order load error:', e); }
+
+            // 5. 加载服务列表 (核心-决定菜单是否显示)
+            try {
+                const servRes = await fetch('/api/services');
+                if (servRes.ok) {
+                    allServices = await servRes.json();
+                    renderCategories();
+                } else {
+                    console.error('Services API error:', servRes.status);
+                    document.getElementById('categoryContainer').innerHTML = '<div class="col-span-3 text-center py-10 text-slate-400">服务列表加载失败，请刷新页面</div>';
+                }
             } catch (e) {
-                console.error('Initialization error:', e);
-                // 移除了这里的 alert('加载数据失败，请重新登录');
+                console.error('Services load exception:', e);
+                document.getElementById('categoryContainer').innerHTML = '<div class="col-span-3 text-center py-10 text-slate-400">网络错误，无法加载服务</div>';
             }
+
+            // 6. 其他辅助功能
+            startBannerCarousel();
+            startMessagePolling();
         }
 
         async function initAddressData() {
@@ -478,7 +497,12 @@
         }
 
         function renderCategories() {
-            const categories = [...new Set(allServices.map(s => s.category))];
+            if (!allServices || allServices.length === 0) {
+                document.getElementById('categoryContainer').innerHTML = '<div class="col-span-3 text-center py-10 text-slate-400">暂无可用服务项目</div>';
+                document.getElementById('categoryContainer').classList.remove('hidden');
+                return;
+            }
+            const categories = [...new Set(allServices.map(s => s.category || '其他服务'))];
             const container = document.getElementById('categoryContainer');
 
             container.innerHTML = categories.map(cat => `
@@ -495,13 +519,16 @@
         }
 
         function getCategoryBg(cat) {
+            if (!cat) return 'bg-indigo-50';
             if (cat.includes('保洁')) return 'bg-blue-50';
             if (cat.includes('月嫂')) return 'bg-pink-50';
             if (cat.includes('清洗')) return 'bg-green-50';
             return 'bg-indigo-50';
         }
 
+
         function getCategoryIcon(cat) {
+            if (!cat) return 'fa-concierge-bell';
             if (cat.includes('保洁')) return 'fa-broom';
             if (cat.includes('月嫂')) return 'fa-baby';
             if (cat.includes('清洗')) return 'fa-soap';
@@ -576,6 +603,78 @@
             document.getElementById('bookTime').value = tomorrow.toISOString().slice(0, 16);
 
             document.getElementById('bookModal').classList.remove('hidden');
+        }
+
+        async function useSavedAddress() {
+            try {
+                const res = await fetch('/api/profile');
+                if (!res.ok) throw new Error('获取资料失败');
+                const data = await res.json();
+                const address = data.user.address;
+
+                if (!address || address === '未设置') {
+                    alert('您尚未在个人中心设置默认服务地址，请手动填写');
+                    return;
+                }
+
+                // 尝试解析地址 (假设格式为: 省市区详细地址)
+                // 由于地址是拼接字符串，我们尝试通过匹配省市区列表来拆分
+                const provSelect = document.getElementById('bookProvince');
+                const citySelect = document.getElementById('bookCity');
+                const distSelect = document.getElementById('bookDistrict');
+
+                let remainingAddress = address;
+                let selectedProv = "";
+                let selectedCity = "";
+                let selectedDist = "";
+
+                // 1. 匹配省
+                Array.from(provSelect.options).forEach(opt => {
+                    if (opt.value && address.startsWith(opt.value)) {
+                        selectedProv = opt.value;
+                    }
+                });
+
+                if (selectedProv) {
+                    provSelect.value = selectedProv;
+                    remainingAddress = remainingAddress.slice(selectedProv.length);
+                    // 触发城市加载
+                    await updateBookCity();
+
+                    // 2. 匹配市
+                    Array.from(citySelect.options).forEach(opt => {
+                        if (opt.value && remainingAddress.startsWith(opt.value)) {
+                            selectedCity = opt.value;
+                        }
+                    });
+                }
+
+                if (selectedCity) {
+                    citySelect.value = selectedCity;
+                    remainingAddress = remainingAddress.slice(selectedCity.length);
+                    // 触发区县加载
+                    await updateBookDistrict();
+
+                    // 3. 匹配区/县
+                    Array.from(distSelect.options).forEach(opt => {
+                        if (opt.value && remainingAddress.startsWith(opt.value)) {
+                            selectedDist = opt.value;
+                        }
+                    });
+                }
+
+                if (selectedDist) {
+                    distSelect.value = selectedDist;
+                    remainingAddress = remainingAddress.slice(selectedDist.length);
+                }
+
+                // 剩余部分作为详细地址
+                document.getElementById('bookAddressDetail').value = remainingAddress;
+
+            } catch (e) {
+                console.error(e);
+                alert('加载默认地址失败');
+            }
         }
 
         function closeModal() {
@@ -672,6 +771,36 @@
             // 5. 启动轮询
             if (chatInterval) clearInterval(chatInterval);
             chatInterval = setInterval(loadMessages, 3000);
+        }
+
+        async function openChatByUsername(username) {
+            if (!(await checkLogin())) return;
+
+            try {
+                // 通过用户名查询对应的用户ID
+                const res = await fetch(`/api/users/get_id?username=${encodeURIComponent(username)}`);
+                if (!res.ok) throw new Error('找不到该用户');
+                const data = await res.json();
+
+                if (data.status === 'success') {
+                    const targetId = data.user_id;
+                    // 这里的 role 默认为 'customer' 因为管理员/服务员点击的是客户
+                    currentChatTarget = { id: targetId, role: 'customer' };
+                    document.getElementById('chatTitle').innerText = `联系客户: ${username}`;
+
+                    await markMessagesAsRead();
+                    document.getElementById('chatWindow').classList.remove('hidden');
+                    loadMessages();
+
+                    if (chatInterval) clearInterval(chatInterval);
+                    chatInterval = setInterval(loadMessages, 3000);
+                } else {
+                    alert(data.message || '无法找到该用户');
+                }
+            } catch (e) {
+                console.error('openChatByUsername error:', e);
+                alert('进入对话失败，请稍后重试');
+            }
         }
 
         async function markMessagesAsRead() {
