@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>帮助与文档中心 - 小海洋</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --bg-color: #f4f7f6;
+            --text-color: #333;
+            --white: #ffffff;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+        }
+        .header {
+            background-color: var(--primary-color);
+            color: var(--white);
+            text-align: center;
+            padding: 2rem 1rem;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .header h1 { margin: 0; font-size: 1.5rem; }
+        .header p { margin: 0.5rem 0 0; opacity: 0.8; font-size: 0.9rem; }
+
+        .tabs {
+            display: flex;
+            overflow-x: auto;
+            background: var(--white);
+            border-bottom: 1px solid #ddd;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 1rem;
+            border: none;
+            background: none;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #666;
+            transition: all 0.3s;
+            white-space: nowrap;
+            border-bottom: 3px solid transparent;
+        }
+        .tab-btn.active {
+            color: var(--accent-color);
+            border-bottom-color: var(--accent-color);
+            background-color: #f0f8ff;
+        }
+
+        .content-container {
+            max-width: 800px;
+            margin: 1rem auto;
+            padding: 0 1rem 3rem;
+        }
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.4s ease;
+        }
+        .tab-content.active { display: block; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card {
+            background: var(--white);
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            margin-bottom: 1.5rem;
+        }
+        .card h3 {
+            color: var(--primary-color);
+            border-left: 4px solid var(--accent-color);
+            padding-left: 10px;
+            margin-top: 0;
+        }
+        .feature-list {
+            list-style: none;
+            padding: 0;
+        }
+        .feature-list li {
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: flex-start;
+        }
+        .feature-list li:last-child { border-bottom: none; }
+        .feature-list li::before {
+            content: '✓';
+            color: var(--accent-color);
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .promo-box {
+            background: linear-gradient(135deg, #3498db, #2c3e50);
+            color: white;
+            padding: 2rem;
+            border-radius: 15px;
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        .promo-box h2 { margin-top: 0; font-size: 1.8rem; }
+        .promo-box .highlight {
+            background: rgba(255,255,255,0.2);
+            padding: 2px 5px;
+            border-radius: 4px;
+        }
+        .back-home {
+            display: block;
+            text-align: center;
+            margin-top: 2rem;
+            color: var(--accent-color);
+            text-decoration: none;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>帮助与文档中心</h1>
+    <p>为您提供系统的详细使用指南与产品介绍</p>
+</div>
+
+<div class="tabs">
+    <button class="tab-btn active" onclick="openTab(event, 'promo')">产品推广</button>
+    <button class="tab-btn" onclick="openTab(event, 'customer')">客户端指南</button>
+    <button class="tab-btn" onclick="openTab(event, 'staff')">服务员指南</button>
+    <button class="tab-btn" onclick="openTab(event, 'admin')">管理员指南</button>
+</div>
+
+<div class="content-container">
+    <!-- 产品推广 -->
+    <div id="promo" class="tab-content active">
+        <div class="promo-box">
+            <h2>小海洋服务系统</h2>
+            <p>让家政服务<span class="highlight">透明化</span>，让执行过程<span class="highlight">可视化</span></p>
+        </div>
+        <div class="card">
+            <h3>解决您的痛点</h3>
+            <ul class="feature-list">
+                <li><strong>拒绝混乱</strong>：告别碎片化的聊天记录确认，所有申请数字化，记录永久可追溯。</li>
+                <li><strong>杜绝虚假</strong>：强制上传执行前后对比图，每一个订单的交付质量真实可见。</li>
+                <li><strong>财务精准</strong>：自动化账单汇总，实时余额同步，彻底解决对账繁琐问题。</li>
+            </ul>
+        </div>
+        <div class="card">
+            <h3>产品核心亮点</h3>
+            <ul class="feature-list">
+                <li><strong>⚡ 极速部署</strong>：无需下载 App，扫码即用，适配所有智能手机。</li>
+                <li><strong>📸 闭环验证</strong>：独创的“执行前后图”校验机制，确保服务真实落地。</li>
+                <li><strong>🛡️ 安全合规</strong>：内置严格的实名认证审核流，确保参与者身份真实可靠。</li>
+                <li><strong>📊 全维掌控</strong>：从用户申请 → 管理员派单 → 服务员执行 → 用户确认，全链路实时监控。</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- 客户端指南 -->
+    <div id="customer" class="tab-content">
+        <div class="card">
+            <h3>欢迎使用客户端</h3>
+            <p>为了确保您能获得高效、透明的服务，请按照以下指引操作。本系统采用“全链路可视化”模式，您的每一步申请和支付都将被记录。</p>
+        </div>
+
+        <div class="card">
+            <h3>🚀 标准使用流程 (傻瓜式步骤)</h3>
+            <ul class="feature-list">
+                <li style="flex-direction: column; align-items: flex-start;">
+                    <strong>第一步：实名认证 (激活账户)</strong>
+                    <span style="font-size:0.9rem; color:#666; margin-top:5px;">进入【个人中心】 ➔ 上传清晰的身份证正反面照片 ➔ 提交审核。</span>
+                    <span style="font-size:0.8rem; color:#e74c3c; font-weight:bold; margin-top:5px;">⚠️ 注意：认证通过后方可提交服务申请，请保证照片无反光、无遮挡。</span>
+                </li>
+                <li style="flex-direction: column; align-items: flex-start;">
+                    <strong>第二步：提交预约 ➔ 锁定服务</strong>
+                    <span style="font-size:0.9rem; color:#666; margin-top:5px;">进入【服务预约】 ➔ 选择服务项目 ➔ 填写精准的地址和具体需求 ➔ 提交申请。</span>
+                </li>
+                <li style="flex-direction: column; align-items: flex-start;">
+                    <strong>第三步：完成支付 ➔ 进入队列</strong>
+                    <span style="font-size:0.9rem; color:#666; margin-top:5px;">在【我的订单】中找到该订单 ➔ 选择支付方式并完成支付 ➔ 订单状态变为 <span style="color:var(--accent-color); font-weight:bold;">【待接单】</span>。</span>
+                    <span style="font-size:0.8rem; color:#e74c3c; font-weight:bold; margin-top:5px;">⚠️ 重点：只有状态为【待接单】的订单，服务员才能看到并领取任务。</span>
+                </li>
+                <li style="flex-direction: column; align-items: flex-start;">
+                    <strong>第四步：结果验收 ➔ 确认完工</strong>
+                    <span style="font-size:0.9rem; color:#666; margin-top:5px;">服务员完工后 ➔ 您在订单详情中核对【执行前后对比图】 ➔ 确认无误 ➔ 订单标记为【已完成】。</span>
+                </li>
+            </ul>
+        </div>
+
+        <div class="card">
+            <h3>⚠️ 核心规则与重点提醒</h3>
+            <ul class="feature-list">
+                <li><strong style="color:#e74c3c;">【关于支付】</strong>：下单后请尽快完成支付。长时间未支付的订单可能会被系统自动取消。</li>
+                <li><strong style="color:#e74c3c;">【关于接单】</strong>：支付成功后，系统会通知相关服务员。接单速度取决于服务员的地理位置和当前忙碌程度。</li>
+                <li><strong style="color:#e74c3c;">【关于验收】</strong>：请务必仔细核对服务员上传的完工照片，这是确保服务质量的唯一凭证。</li>
+                <li><strong style="color:#e74c3c;">【关于余额】</strong>：您可以在【汇总页面】实时查看您的历史订单总额及支付统计。</li>
+            </ul>
+        </div>
+
+        <div class="card">
+            <h3>🔍 订单状态快速解读</h3>
+            <div style="font-size:0.9rem; line-height:2;">
+                <span style="background:#eee; padding:2px 6px; border-radius:4px;">待支付</span> ➔ 需您付款，服务员不可见<br>
+                <span style="background:#e3f2fd; padding:2px 6px; border-radius:4px; color:#1976d2;">待接单</span> ➔ 已付款，等待服务员领取任务<br>
+                <span style="background:#fff3e0; padding:2px 6px; border-radius:4px; color:#f57c00;">服务中</span> ➔ 服务员已接单并正在前往/执行<br>
+                <span style="background:#e8f5e9; padding:2px 6px; border-radius:4px; color:#388e3c;">已完成</span> ➔ 服务结束，您可以进行评价
+            </div>
+        </div>
+    </div>
+
+    <!-- 服务员指南 -->
+    <div id="staff" class="tab-content">
+        <div class="card">
+            <h3>💰 实时佣金比例</h3>
+            <div id="commission-info" class="text-commission-display" style="background: #f9f9f9; padding: 1rem; border-radius: 8px; border: 1px dashed var(--accent-color);">
+                <p style="font-size: 0.9rem; color: #666;">正在加载实时比例...</p>
+            </div>
+            <p style="font-size: 0.8rem; color: #999; margin-top: 10px;">* 以上比例由管理后台动态调整，实时同步。</p>
+        </div>
+        <div class="card">
+            <h3>服务员操作指南</h3>
+
+            <p>您是系统执行的核心，请严格按照标准流程提交执行反馈，确保佣金准时结算。</p>
+        </div>
+        <div class="card">
+            <h3>🚀 标准执行流程（快速上手）</h3>
+            <ul class="feature-list">
+                <li><strong>1. 任务领取</strong> → 登录后进入【任务列表】，查看指派给您的订单。点击领取后，订单状态将变为【服务中】。</li>
+                <li><strong>2. 执行前拍照</strong> → 抵达现场后，必须先点击【上传执行前照片】。拍摄服务前的原始状态（如：未保洁的房间），这是您工作量证明的起点。</li>
+                <li><strong>3. 提供服务</strong> → 按照订单要求，高质量完成具体的家政/本地生活服务工作。</li>
+                <li><strong>4. 执行后拍照</strong> → 完工后，立即拍摄结果照片并上传。拍摄服务后的最终状态（如：保洁后的房间），作为完工凭证。</li>
+                <li><strong>5. 提交反馈</strong> → 填写简短的执行总结并提交。提交后，订单将进入管理员审核环节。</li>
+            </ul>
+        </div>
+        <div class="card">
+            <h3>⚠️ 常见问题与注意事项（小白必读）</h3>
+            <ul class="feature-list">
+                <li><strong>【问题】为什么我登录后看不到任何订单？</strong><br>👉 原因 1：管理员尚未为您【指派】订单。请联系管理员确认。<br>👉 原因 2：您的实名认证尚未【通过审核】。请在个人中心查看认证状态，若被退回请根据理由重新提交。</li>
+                <li><strong>【问题】拍照上传失败怎么办？</strong><br>👉 请确保照片大小不要过大，且网络信号良好。建议使用手机内置相机拍摄后再上传。</li>
+                <li><strong>【问题】我的佣金怎么计算？什么时候到账？</strong><br>👉 计算方式：订单总金额 $\times$ 您所属类别的佣金比例。当订单被管理员审核为【已完成】后，佣金将自动计入您的账户余额。具体结算日期请咨询管理员。</li>
+                <li><strong>【问题】如果不小心提交了错误的反馈能修改吗？</strong><br>👉 订单一旦提交反馈，将进入审核状态，无法自行修改。如发现错误，请立即联系管理员手动重置订单状态。</li>
+                <li><strong>【问题】【执行前/后照片】有什么要求？</strong><br>👉 必须真实、清晰。建议拍摄同一角度的对比图，这样管理员审核通过的速度最快，佣金结算也最迅速。</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- 管理员指南 -->
+    <div id="admin" class="tab-content">
+        <div class="card">
+            <h3>管理员管控手册</h3>
+            <p>您拥有系统的最高权限，负责从基础配置到业务运行的全链路管控。</p>
+        </div>
+        <div class="card">
+            <h3>🚀 快速上手步骤</h3>
+            <ul class="feature-list">
+                <li><strong>第一步：基础配置</strong> → 进入【系统设置】配置 SMTP 邮件和短信接口，确保用户能收到验证码。</li>
+                <li><strong>第二步：服务定义</strong> → 在【服务配置】中录入服务项目（如：全屋保洁），设置价格与预计用时。</li>
+                <li><strong>第三步：人员录入</strong> → 在【人员管理】中录入服务员信息，并审核其提交的实名认证资料。</li>
+                <li><strong>第四步：订单调度</strong> → 在【订单调度】中心，将客户已支付的订单指派给对应的服务员。</li>
+                <li><strong>第五步：质量审核</strong> → 审核服务员上传的执行前后对比图，确认无误后标记订单为【已完成】。</li>
+                <li><strong>第六步：结算佣金</strong> → 在【薪资结算】中选择周期和人员，生成并导出结算单。</li>
+            </ul>
+        </div>
+        <div class="card">
+            <h3>⚠️ 核心设置与问题解决（小白必读）</h3>
+            <ul class="feature-list">
+                <li><strong>【问题】用户收不到验证码怎么办？</strong><br>👉 检查【系统设置】 → 【SMTP 邮件/短信配置】。确保服务器地址、端口、账号及授权码正确，且发件邮箱已开启 SMTP 服务。</li>
+                <li><strong>【问题】怎么让不同服务项目的提成不同？</strong><br>👉 检查【系统设置】 → 【类别佣金细分设置】。例如：将“保洁”设为 0.7 (70%)，“深度清洁”设为 0.6 (60%)。这里设置的值会优先于【全局佣金比例】。</li>
+                <li><strong>【问题】为什么有些服务员无法被指派订单？</strong><br>👉 检查【人员管理】 → 【认证状态】。服务员必须经过【认证审核】并标记为 <span style="color:green; font-weight:bold;">已认证</span> 才能接单。如果是“审核中”或“被退回”，请在【认证审核】面板处理。</li>
+                <li><strong>【问题】订单支付后怎么才能让服务员看到？</strong><br>👉 检查【订单调度】中心。支付后的订单处于【待接单】状态，管理员必须在【订单调度】中点击【指派】，选择一名服务员，订单才会进入该服务员的【任务列表】。</li>
+                <li><strong>【问题】服务员怎么拿钱？</strong><br>👉 进入【薪资结算】 → 选择日期范围 → 选择服务员 → 点击【生成结算详情】。系统会根据【已完成】订单的金额 $\times$ 佣金比例 自动计算。</li>
+                <li><strong>【问题】怎么修改服务项目的价格？</strong><br>👉 进入【服务配置】 → 找到对应项目 → 点击【编辑】 $\rightarrow$ 修改【价格】并保存。注意：此修改仅对新订单生效，已创建的订单价格不会改变。</li>
+            </ul>
+        </div>
+        <div class="card">
+            <h3>关键管理维度</h3>
+            <ul class="feature-list">
+                <li><strong>用户审核</strong>：审核新用户的实名认证资料，确保用户合法性。</li>
+                <li><strong>订单调度</strong>：审核客户的服务申请，并将其指派给合适的服务员。</li>
+                <li><strong>质量把控</strong>：审核服务员提交的执行前后对比图，确保服务达标后再标记为【已完成】。</li>
+                <li><strong>财务监管</strong>：监控资金流水，处理退款申请，管理系统全局配置（如佣金率）。</li>
+                <li><strong>审计追踪</strong>：通过审计日志查看所有关键操作记录，确保管理透明。</li>
+            </ul>
+        </div>
+    </div>
+
+    <a href="/" class="back-home">← 返回首页</a>
+</div>
+
+<script>
+    function openTab(evt, tabName) {
+        var i, tabcontent, tablinks;
+        tabcontent = document.getElementsByClassName("tab-content");
+        for (i = 0; i < tabcontent.length; i++) {
+            tabcontent[i].classList.remove("active");
+        }
+        tablinks = document.getElementsByClassName("tab-btn");
+        for (i = 0; i < tablinks.length; i++) {
+            tablinks[i].classList.remove("active");
+        }
+        document.getElementById(tabName).classList.add("active");
+        evt.currentTarget.classList.add("active");
+    }
+
+    async function loadCommissionRates() {
+        const infoDiv = document.getElementById('commission-info');
+        if (!infoDiv) return;
+        try {
+            const response = await fetch('/api/system/commission_rates');
+            if (!response.ok) throw new Error('网络响应错误');
+            const data = await response.json();
+            if (data.status === 'success') {
+                let html = '<ul style="list-style:none; padding:0; margin:0; text-align:left; font-size:0.9rem;">';
+
+                const globalRate = data.global_rate;
+                const parsedGlobal = parseFloat(globalRate);
+                if (!isNaN(parsedGlobal)) {
+                    html += `<li style="margin-bottom:8px;"><strong style="color:var(--primary-color);">全局比例</strong>: <span style="color:var(--accent-color); font-weight:bold;">${(parsedGlobal * 100).toFixed(2)}%</span></li>`;
+                } else {
+                    html += `<li style="margin-bottom:8px;"><strong style="color:var(--primary-color);">全局比例</strong>: <span style="color:#999;">未设置</span></li>`;
+                }
+
+                const categories = data.category_rates;
+                if (categories && Object.keys(categories).length > 0) {
+                    html += '<li style="margin-top:10px; margin-bottom:5px; border-top:1px solid #ddd; padding-top:5px; font-weight:bold;">类别细分:</li>';
+                    for (const [cat, rate] of Object.entries(categories)) {
+                        const parsedRate = parseFloat(rate);
+                        if (!isNaN(parsedRate)) {
+                            html += `<li style="margin-bottom:5px; padding-left:10px;">${cat}: <span style="color:var(--accent-color); font-weight:bold;">${(parsedRate * 100).toFixed(2)}%</span></li>`;
+                        } else {
+                            html += `<li style="margin-bottom:5px; padding-left:10px;">${cat}: <span style="color:#999;">[默认全局]</span></li>`;
+                        }
+                    }
+                }
+                html += '</ul>';
+                infoDiv.innerHTML = html;
+            } else {
+                infoDiv.innerHTML = '<p style="color:red; font-size:0.9rem;">加载失败: ' + data.message + '</p>';
+            }
+        } catch (e) {
+            infoDiv.innerHTML = '<p style="color:red; font-size:0.9rem;">无法连接到服务器，请检查网络</p>';
+        }
+    }
+
+    window.onload = async () => {
+        await applyPermissions();
+        loadCommissionRates();
+    };
+
+    async function applyPermissions() {
+        try {
+            const res = await fetch('/api/user/role');
+            const response = await fetch('/api/user/role');
+            if (!response.ok) throw new Error('Role fetch failed');
+            const data = await response.json();
+            const role = data.role;
+
+            // 1. 隐藏服务员指南 (非 staff 且 非 admin)
+            if (role !== 'staff' && role !== 'admin') {
+                const staffTab = Array.from(document.querySelectorAll('.tab-btn')).find(el => el.textContent.includes('服务员指南'));
+                if (staffTab) staffTab.remove();
+                const staffContent = document.getElementById('staff');
+                if (staffContent) staffContent.remove();
+            }
+            // 2. 隐藏管理员指南 (非 admin)
+            if (role !== 'admin') {
+                const adminTab = Array.from(document.querySelectorAll('.tab-btn')).find(el => el.textContent.includes('管理员指南'));
+                if (adminTab) adminTab.remove();
+                const adminContent = document.getElementById('admin');
+                if (adminContent) adminContent.remove();
+            }
+        } catch (e) {
+            console.error("Permission check failed", e);
+        }
+    }
+</script>
+
+</body>
+</html>

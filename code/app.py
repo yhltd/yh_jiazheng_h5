@@ -347,6 +347,10 @@ def api_system_address_legacy():
 
 
 
+@app.route('/help')
+def help_page():
+    return send_from_directory(BASE_DIR, 'help.html')
+
 @app.route('/')
 
 def index():
@@ -1549,7 +1553,7 @@ def pay_success():
     """
     同步跳转接口：用户付款成功后，浏览器会自动跳到这里
     """
-    return '''
+    return """
     <html lang="zh-CN">
         <head>
             <meta charset="utf-8">
@@ -1571,7 +1575,7 @@ def pay_success():
             </script>
             </body>
     </html>
-    '''
+    """
 
 @app.route('/api/payments/wechat_notify', methods=['POST'])
 def wechat_notify():
@@ -1857,6 +1861,12 @@ def api_admin_audit_logs():
         if conn: conn.close()
         return jsonify({"status": "error", "message": str(e)}), 500
 
+@app.route('/api/user/role', methods=['GET'])
+def api_user_role():
+    if 'user_id' not in session:
+        return jsonify({"status": "success", "role": "guest"}), 200
+    return jsonify({"status": "success", "role": session.get('role', 'guest')}), 200
+
 @app.route('/api/user/auth_status', methods=['GET'])
 @login_required
 def api_user_auth_status():
@@ -1868,7 +1878,39 @@ def api_user_auth_status():
     if user:
         return jsonify({"status": "success", "auth_status": user['auth_status'], "reject_reason": user['reject_reason']}), 200
     return jsonify({"status": "error", "message": "用户不存在"}), 404
+@app.route('/api/system/commission_rates', methods=['GET'])
+@login_required
+def api_system_commission_rates():
+    """
+    获取当前实时的佣金比例配置，供服务员在帮助中心查看
+    """
+    try:
+        conn = get_db_connection()
+        # 获取所有佣金相关的配置
+        rows = conn.execute("SELECT key, value FROM System_Config WHERE key = 'commission_rate' OR key LIKE 'commission_rate_%'").fetchall()
+        conn.close()
+
+        configs = {row['key']: row['value'] for row in rows}
+        global_rate = configs.get('commission_rate', '0.8')
+
+        # 提取类别佣金
+        category_rates = {}
+        for key, value in configs.items():
+            if key.startswith('commission_rate_'):
+                category = key.replace('commission_rate_', '')
+                category_rates[category] = value
+
+        return jsonify({
+            "status": "success",
+            "global_rate": global_rate,
+            "category_rates": category_rates
+        }), 200
+    except Exception as e:
+        logger.error(f"API Commission Rates Error: {str(e)}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+
 @app.route('/api/services', methods=['GET'])
+
 def api_services():
     try:
         conn = get_db_connection()

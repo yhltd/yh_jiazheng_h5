@@ -13,3 +13,4 @@
 [2026-08-06 15:15:35] [DEBUG] [AUTH-REVOKE] User 13 status after revoke: rejected
 [2026-08-06 15:16:04] [DEBUG] [AUTH-REVOKE] User 11 status before revoke: approved
 [2026-08-06 15:16:04] [DEBUG] [AUTH-REVOKE] User 11 status after revoke: rejected
+[2026-08-12 18:58:24] [INFO] Requesting refund for Txn TXN7705A20C292C Amount 200.0
